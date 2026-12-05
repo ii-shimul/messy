@@ -3,28 +3,33 @@
 import { useActionState, useState } from "react";
 import {
   createMemberInviteAction,
-  issueMemberInviteAction,
+  reissueInviteAction,
   setMemberStatusAction,
   type CreateInviteState,
 } from "@/app/actions/members";
 import { buildWhatsAppInviteUrl, formatBdPhoneLocal } from "@/lib/phone";
-import type { UserRole, UserStatus } from "@/db/schema";
+import type { MemberStatus, UserRole } from "@/db/schema";
 
 export type MemberSummary = {
-  id: string;
+  memberId: string;
+  userId: string;
   name: string;
   phone: string;
   role: UserRole;
-  status: UserStatus;
+  status: MemberStatus;
   inviteUrl: string | null;
   whatsappUrl: string | null;
 };
 
 export function MembersClient({
+  messId,
+  messName,
   currentUserId,
   origin,
   members,
 }: {
+  messId: string;
+  messName: string;
   currentUserId: string;
   origin: string;
   members: MemberSummary[];
@@ -51,6 +56,7 @@ export function MembersClient({
       ? buildWhatsAppInviteUrl(
           state.created.phone,
           state.created.name,
+          state.created.messName,
           createdInviteUrl
         )
       : null;
@@ -59,13 +65,15 @@ export function MembersClient({
     <div className="space-y-6">
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-          Invite Roommate
+          Invite Roommate to {messName}
         </h2>
         <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
-          Creates a pending account with a 48-hour WhatsApp invite link.
+          Generates a 48-hour WhatsApp invite link for this mess.
         </p>
 
         <form action={createAction} className="mt-4 space-y-3">
+          <input type="hidden" name="messId" value={messId} />
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label
@@ -127,6 +135,7 @@ export function MembersClient({
             <p className="font-medium text-emerald-900 dark:text-emerald-200">
               Invite ready for {state.created.name} (
               {formatBdPhoneLocal(state.created.phone)})
+              {state.created.isExistingUser ? " · Existing messy user" : ""}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <a
@@ -151,13 +160,13 @@ export function MembersClient({
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-          Members ({members.length})
+          {messName} Members ({members.length})
         </h2>
 
         <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
           {members.map((member) => (
             <li
-              key={member.id}
+              key={member.memberId}
               className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
             >
               <div>
@@ -198,31 +207,42 @@ export function MembersClient({
                     </a>
                     <button
                       type="button"
-                      onClick={() => handleCopy(member.id, member.inviteUrl!)}
+                      onClick={() =>
+                        handleCopy(member.memberId, member.inviteUrl!)
+                      }
                       className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                     >
-                      {copiedId === member.id ? "Copied!" : "Copy Link"}
+                      {copiedId === member.memberId ? "Copied!" : "Copy Link"}
                     </button>
                   </>
                 ) : null}
 
-                {member.status !== "inactive" ? (
-                  <form action={issueMemberInviteAction}>
-                    <input type="hidden" name="userId" value={member.id} />
+                {member.status === "pending" ? (
+                  <form action={reissueInviteAction}>
+                    <input type="hidden" name="messId" value={messId} />
+                    <input
+                      type="hidden"
+                      name="memberId"
+                      value={member.memberId}
+                    />
                     <button
                       type="submit"
                       className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                     >
-                      {member.status === "pending"
-                        ? "New Invite"
-                        : "Reset Password"}
+                      New Invite
                     </button>
                   </form>
                 ) : null}
 
-                {member.id !== currentUserId ? (
+                {member.userId !== currentUserId &&
+                member.status !== "pending" ? (
                   <form action={setMemberStatusAction}>
-                    <input type="hidden" name="userId" value={member.id} />
+                    <input type="hidden" name="messId" value={messId} />
+                    <input
+                      type="hidden"
+                      name="memberId"
+                      value={member.memberId}
+                    />
                     <input
                       type="hidden"
                       name="nextStatus"

@@ -13,7 +13,11 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const userRoleEnum = pgEnum("user_role", ["manager", "member"]);
-export const userStatusEnum = pgEnum("user_status", [
+export const globalUserStatusEnum = pgEnum("global_user_status", [
+  "pending",
+  "active",
+]);
+export const memberStatusEnum = pgEnum("member_status", [
   "pending",
   "active",
   "inactive",
@@ -38,13 +42,8 @@ export const users = pgTable(
     name: text("name").notNull(),
     phone: text("phone").notNull().unique(),
     passwordHash: text("password_hash"),
-    role: userRoleEnum("role").notNull().default("member"),
-    lunch: boolean("lunch").notNull().default(true),
-    dinner: boolean("dinner").notNull().default(true),
-    status: userStatusEnum("status").notNull().default("pending"),
+    status: globalUserStatusEnum("status").notNull().default("pending"),
     tokenVersion: integer("token_version").notNull().default(0),
-    inviteToken: text("invite_token").unique(),
-    inviteExpiresAt: timestamp("invite_expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -52,21 +51,72 @@ export const users = pgTable(
   (table) => [index("users_status_idx").on(table.status)]
 );
 
-export const months = pgTable("months", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  month: text("month").notNull().unique(),
-  status: monthStatusEnum("status").notNull().default("open"),
-  closedBy: uuid("closed_by").references(() => users.id),
-  closedAt: timestamp("closed_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const messes = pgTable(
+  "messes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("messes_created_by_idx").on(table.createdBy)]
+);
+
+export const messMembers = pgTable(
+  "mess_members",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    role: userRoleEnum("role").notNull().default("member"),
+    status: memberStatusEnum("status").notNull().default("pending"),
+    lunch: boolean("lunch").notNull().default(true),
+    dinner: boolean("dinner").notNull().default(true),
+    inviteToken: text("invite_token").unique(),
+    inviteExpiresAt: timestamp("invite_expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("mess_members_mess_user_uidx").on(table.messId, table.userId),
+    index("mess_members_user_status_idx").on(table.userId, table.status),
+  ]
+);
+
+export const months = pgTable(
+  "months",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
+    month: text("month").notNull(),
+    status: monthStatusEnum("status").notNull().default("open"),
+    closedBy: uuid("closed_by").references(() => users.id),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [uniqueIndex("months_mess_month_uidx").on(table.messId, table.month)]
+);
 
 export const meals = pgTable(
   "meals",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id),
@@ -77,8 +127,12 @@ export const meals = pgTable(
     dinnerUpdatedAt: timestamp("dinner_updated_at", { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("meals_user_date_uidx").on(table.userId, table.date),
-    index("meals_date_idx").on(table.date),
+    uniqueIndex("meals_mess_user_date_uidx").on(
+      table.messId,
+      table.userId,
+      table.date
+    ),
+    index("meals_mess_date_idx").on(table.messId, table.date),
   ]
 );
 
@@ -86,6 +140,9 @@ export const deposits = pgTable(
   "deposits",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id),
@@ -99,40 +156,55 @@ export const deposits = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("deposits_date_idx").on(table.date)]
+  (table) => [index("deposits_mess_date_idx").on(table.messId, table.date)]
 );
 
-export const shoppingList = pgTable("shopping_list", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  itemName: text("item_name").notNull(),
-  quantity: text("quantity"),
-  addedBy: uuid("added_by")
-    .notNull()
-    .references(() => users.id),
-  isBought: boolean("is_bought").notNull().default(false),
-  archivedAt: timestamp("archived_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const shoppingList = pgTable(
+  "shopping_list",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
+    itemName: text("item_name").notNull(),
+    quantity: text("quantity"),
+    addedBy: uuid("added_by")
+      .notNull()
+      .references(() => users.id),
+    isBought: boolean("is_bought").notNull().default(false),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("shopping_list_mess_archived_idx").on(table.messId, table.archivedAt),
+  ]
+);
 
 export const bazarSchedule = pgTable(
   "bazar_schedule",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
     date: date("date", { mode: "string" }).notNull(),
     assignedUserId: uuid("assigned_user_id")
       .notNull()
       .references(() => users.id),
     status: bazarScheduleStatusEnum("status").notNull().default("pending"),
   },
-  (table) => [index("bazar_schedule_date_idx").on(table.date)]
+  (table) => [index("bazar_schedule_mess_date_idx").on(table.messId, table.date)]
 );
 
 export const bazarExpenses = pgTable(
   "bazar_expenses",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
     paidByUserId: uuid("paid_by_user_id")
       .notNull()
       .references(() => users.id),
@@ -144,13 +216,16 @@ export const bazarExpenses = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("bazar_expenses_date_idx").on(table.date)]
+  (table) => [index("bazar_expenses_mess_date_idx").on(table.messId, table.date)]
 );
 
 export const bills = pgTable(
   "bills",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
     month: text("month").notNull(),
     title: text("title").notNull(),
     totalAmount: integer("total_amount").notNull(),
@@ -161,7 +236,7 @@ export const bills = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("bills_month_idx").on(table.month)]
+  (table) => [index("bills_mess_month_idx").on(table.messId, table.month)]
 );
 
 export const billShares = pgTable(
@@ -185,6 +260,9 @@ export const auditLogs = pgTable(
   "audit_logs",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
     actorUserId: uuid("actor_user_id")
       .notNull()
       .references(() => users.id),
@@ -199,13 +277,18 @@ export const auditLogs = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("audit_logs_created_at_idx").on(table.createdAt)]
+  (table) => [
+    index("audit_logs_mess_created_at_idx").on(table.messId, table.createdAt),
+  ]
 );
 
 export const notifications = pgTable(
   "notifications",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    messId: uuid("mess_id")
+      .notNull()
+      .references(() => messes.id),
     recipientUserId: uuid("recipient_user_id")
       .notNull()
       .references(() => users.id),
@@ -220,26 +303,32 @@ export const notifications = pgTable(
       .defaultNow(),
   },
   (table) => [
-    index("notifications_recipient_idx").on(
+    index("notifications_mess_recipient_idx").on(
+      table.messId,
       table.recipientUserId,
       table.isRead
     ),
   ]
 );
 
-export const pushSubscriptions = pgTable("push_subscriptions", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  endpoint: text("endpoint").notNull().unique(),
-  p256dh: text("p256dh").notNull(),
-  auth: text("auth").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("push_subscriptions_user_idx").on(table.userId)]
+);
 
 export type UserRow = typeof users.$inferSelect;
 export type UserRole = (typeof userRoleEnum.enumValues)[number];
-export type UserStatus = (typeof userStatusEnum.enumValues)[number];
+export type GlobalUserStatus = (typeof globalUserStatusEnum.enumValues)[number];
+export type MemberStatus = (typeof memberStatusEnum.enumValues)[number];

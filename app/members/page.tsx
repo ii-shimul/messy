@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { users } from "@/db/schema";
-import { requireManager } from "@/lib/auth";
+import { messMembers, users } from "@/db/schema";
+import { requireMessManager } from "@/lib/auth";
 import { buildWhatsAppInviteUrl } from "@/lib/phone";
 import { MembersClient, type MemberSummary } from "./members-client";
 
@@ -19,19 +19,26 @@ async function getOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-async function fetchMembers(origin: string): Promise<MemberSummary[]> {
+async function fetchMessMembers(
+  messId: string,
+  messName: string,
+  origin: string
+): Promise<MemberSummary[]> {
   const rows = await db
     .select({
-      id: users.id,
+      memberId: messMembers.id,
+      userId: users.id,
       name: users.name,
       phone: users.phone,
-      role: users.role,
-      status: users.status,
-      inviteToken: users.inviteToken,
-      inviteExpiresAt: users.inviteExpiresAt,
+      role: messMembers.role,
+      status: messMembers.status,
+      inviteToken: messMembers.inviteToken,
+      inviteExpiresAt: messMembers.inviteExpiresAt,
     })
-    .from(users)
-    .orderBy(asc(users.createdAt));
+    .from(messMembers)
+    .innerJoin(users, eq(messMembers.userId, users.id))
+    .where(eq(messMembers.messId, messId))
+    .orderBy(asc(messMembers.createdAt));
 
   const now = Date.now();
   return rows.map((row) => {
@@ -39,33 +46,39 @@ async function fetchMembers(origin: string): Promise<MemberSummary[]> {
       Boolean(row.inviteToken) &&
       row.inviteExpiresAt !== null &&
       row.inviteExpiresAt.getTime() > now &&
-      row.status !== "inactive";
+      row.status === "pending";
 
     const inviteUrl = hasActiveInvite
       ? `${origin}/invite/${row.inviteToken}`
       : null;
 
     return {
-      id: row.id,
+      memberId: row.memberId,
+      userId: row.userId,
       name: row.name,
       phone: row.phone,
       role: row.role,
       status: row.status,
       inviteUrl,
       whatsappUrl: inviteUrl
-        ? buildWhatsAppInviteUrl(row.phone, row.name, inviteUrl)
+        ? buildWhatsAppInviteUrl(row.phone, row.name, messName, inviteUrl)
         : null,
     };
   });
 }
 
 async function MembersContent() {
-  const [manager, origin] = await Promise.all([requireManager(), getOrigin()]);
-  const members = await fetchMembers(origin);
+  const [{ user, mess }, origin] = await Promise.all([
+    requireMessManager(),
+    getOrigin(),
+  ]);
+  const members = await fetchMessMembers(mess.id, mess.name, origin);
 
   return (
     <MembersClient
-      currentUserId={manager.id}
+      messId={mess.id}
+      messName={mess.name}
+      currentUserId={user.id}
       origin={origin}
       members={members}
     />

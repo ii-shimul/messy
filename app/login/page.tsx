@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOptionalUser } from "@/lib/auth";
 import { LoginForm } from "./login-form";
@@ -20,7 +21,7 @@ export default function LoginPage() {
             messy
           </h1>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Invite-only mess login. Ask your manager if you need an invite.
+            Sign in with your Bangladesh phone number.
           </p>
         </div>
 
@@ -31,6 +32,16 @@ export default function LoginPage() {
         >
           <LoginGate />
         </Suspense>
+
+        <p className="mt-5 text-center text-sm text-zinc-600 dark:text-zinc-400">
+          New here?{" "}
+          <Link
+            href="/signup"
+            className="font-semibold text-zinc-900 underline underline-offset-4 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
+          >
+            Create a mess
+          </Link>
+        </p>
       </div>
     </main>
   );

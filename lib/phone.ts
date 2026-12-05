@@ -22,12 +22,13 @@ export function formatBdPhoneLocal(canonical: string): string {
   return canonical.startsWith("880") ? canonical.slice(2) : canonical;
 }
 
-/** Build a `wa.me` share URL containing the single-use invite link. */
+/** Build a `wa.me` share URL containing the mess name and single-use invite link. */
 export function buildWhatsAppInviteUrl(
   canonicalPhone: string,
   memberName: string,
+  messName: string,
   inviteUrl: string
 ): string {
-  const message = `Hi ${memberName}, join messy with your invite link (expires in 48h): ${inviteUrl}`;
+  const message = `Hi ${memberName}, join "${messName}" on messy (expires in 48h): ${inviteUrl}`;
   return `https://wa.me/${canonicalPhone}?text=${encodeURIComponent(message)}`;
 }

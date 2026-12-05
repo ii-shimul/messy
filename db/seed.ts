@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import * as schema from "./schema";
-import { months, users, auditLogs } from "./schema";
+import { auditLogs, messMembers, messes, months, users } from "./schema";
 import { normalizeBdPhone } from "../lib/phone";
 import { getDhakaMonth } from "../lib/time";
 
@@ -29,64 +29,71 @@ async function main() {
   const db = drizzle(pool, { schema });
 
   try {
-    const existingManager = await db
+    const [existingUser] = await db
       .select({ id: users.id, phone: users.phone })
       .from(users)
-      .where(eq(users.role, "manager"))
+      .where(eq(users.phone, phone))
       .limit(1);
 
-    const currentMonth = getDhakaMonth();
-
-    if (existingManager.length > 0) {
-      await db
-        .insert(months)
-        .values({ month: currentMonth, status: "open" })
-        .onConflictDoNothing({ target: months.month });
-
-      console.log(
-        `Manager already exists (${existingManager[0].phone}). Ensured month ${currentMonth} is present.`
-      );
+    if (existingUser) {
+      console.log(`Dev seed user already exists (${existingUser.phone}).`);
       return;
     }
 
+    const currentMonth = getDhakaMonth();
     const passwordHash = await bcrypt.hash(password, 12);
 
     await db.transaction(async (tx) => {
-      const [created] = await tx
+      const [createdUser] = await tx
         .insert(users)
         .values({
           name,
           phone,
           passwordHash,
-          role: "manager",
           status: "active",
-          lunch: true,
-          dinner: true,
         })
         .returning({ id: users.id, name: users.name, phone: users.phone });
 
-      await tx.insert(auditLogs).values({
-        actorUserId: created.id,
-        action: "CREATE",
-        targetTable: "users",
-        targetId: created.id,
-        newData: {
-          name: created.name,
-          phone: created.phone,
-          role: "manager",
-          status: "active",
-        },
-        reason: "Initial manager seed",
+      const [createdMess] = await tx
+        .insert(messes)
+        .values({
+          name: "Demo Mess",
+          createdBy: createdUser.id,
+        })
+        .returning({ id: messes.id, name: messes.name });
+
+      await tx.insert(messMembers).values({
+        messId: createdMess.id,
+        userId: createdUser.id,
+        role: "manager",
+        status: "active",
+        lunch: true,
+        dinner: true,
       });
 
-      await tx
-        .insert(months)
-        .values({ month: currentMonth, status: "open" })
-        .onConflictDoNothing({ target: months.month });
+      await tx.insert(months).values({
+        messId: createdMess.id,
+        month: currentMonth,
+        status: "open",
+      });
+
+      await tx.insert(auditLogs).values({
+        messId: createdMess.id,
+        actorUserId: createdUser.id,
+        action: "CREATE",
+        targetTable: "messes",
+        targetId: createdMess.id,
+        newData: {
+          messName: createdMess.name,
+          managerName: createdUser.name,
+          phone: createdUser.phone,
+        },
+        reason: "Optional dev seed",
+      });
     });
 
     console.log(
-      `Seeded manager ${name} (${phone}) and open month ${currentMonth}.`
+      `Seeded dev manager ${name} (${phone}) with Demo Mess and open month ${currentMonth}.`
     );
   } finally {
     await pool.end();

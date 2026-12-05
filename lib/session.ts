@@ -3,7 +3,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 const SESSION_COOKIE_NAME = "messy_session";
+const ACTIVE_MESS_COOKIE_NAME = "messy_active_mess";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type SessionPayload = {
   userId: string;
@@ -114,4 +117,29 @@ export async function readSessionCookie(): Promise<SessionPayload | null> {
     return null;
   }
   return verifySessionToken(raw);
+}
+
+export async function setActiveMessCookie(messId: string): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(ACTIVE_MESS_COOKIE_NAME, messId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS,
+  });
+}
+
+export async function readActiveMessCookie(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const raw = cookieStore.get(ACTIVE_MESS_COOKIE_NAME)?.value;
+  if (!raw || !UUID_RE.test(raw)) {
+    return null;
+  }
+  return raw;
+}
+
+export async function clearActiveMessCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(ACTIVE_MESS_COOKIE_NAME);
 }

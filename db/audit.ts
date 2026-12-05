@@ -4,6 +4,7 @@ import { auditLogs } from "./schema";
 type TxClient = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
 
 export type AuditEntryInput = {
+  messId: string;
   actorUserId: string;
   action: "CREATE" | "UPDATE" | "DELETE";
   targetTable: string;
@@ -19,6 +20,7 @@ export async function recordAuditLog(
   entry: AuditEntryInput
 ): Promise<void> {
   await tx.insert(auditLogs).values({
+    messId: entry.messId,
     actorUserId: entry.actorUserId,
     action: entry.action,
     targetTable: entry.targetTable,

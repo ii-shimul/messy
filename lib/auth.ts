@@ -1,18 +1,40 @@
 import "server-only";
 import { cache } from "react";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { users, type UserRole } from "@/db/schema";
-import { readSessionCookie } from "./session";
+import { messMembers, messes, users, type MemberStatus, type UserRole } from "@/db/schema";
+import { readActiveMessCookie, readSessionCookie } from "./session";
 
 export type AuthUser = {
   id: string;
   name: string;
   phone: string;
+};
+
+export type MessMembershipSummary = {
+  messId: string;
+  messName: string;
+  memberId: string;
   role: UserRole;
+  status: MemberStatus;
   lunch: boolean;
   dinner: boolean;
+};
+
+export type MessContext = {
+  user: AuthUser;
+  mess: {
+    id: string;
+    name: string;
+  };
+  membership: {
+    id: string;
+    role: UserRole;
+    lunch: boolean;
+    dinner: boolean;
+  };
+  messes: MessMembershipSummary[];
 };
 
 async function fetchActiveUserFromSession(): Promise<AuthUser | null> {
@@ -26,9 +48,6 @@ async function fetchActiveUserFromSession(): Promise<AuthUser | null> {
       id: users.id,
       name: users.name,
       phone: users.phone,
-      role: users.role,
-      lunch: users.lunch,
-      dinner: users.dinner,
       status: users.status,
       tokenVersion: users.tokenVersion,
     })
@@ -48,14 +67,32 @@ async function fetchActiveUserFromSession(): Promise<AuthUser | null> {
     id: user.id,
     name: user.name,
     phone: user.phone,
-    role: user.role,
-    lunch: user.lunch,
-    dinner: user.dinner,
   };
 }
 
 /** Per-request cached session lookup for Server Components inside `<Suspense>`. */
 export const getOptionalUser = cache(fetchActiveUserFromSession);
+
+export async function getUserActiveMesses(
+  userId: string
+): Promise<MessMembershipSummary[]> {
+  return db
+    .select({
+      messId: messes.id,
+      messName: messes.name,
+      memberId: messMembers.id,
+      role: messMembers.role,
+      status: messMembers.status,
+      lunch: messMembers.lunch,
+      dinner: messMembers.dinner,
+    })
+    .from(messMembers)
+    .innerJoin(messes, eq(messMembers.messId, messes.id))
+    .where(
+      and(eq(messMembers.userId, userId), eq(messMembers.status, "active"))
+    )
+    .orderBy(asc(messMembers.createdAt));
+}
 
 export async function requireUser(): Promise<AuthUser> {
   const user = await getOptionalUser();
@@ -65,12 +102,44 @@ export async function requireUser(): Promise<AuthUser> {
   return user;
 }
 
-export async function requireManager(): Promise<AuthUser> {
+export async function requireMessContext(): Promise<MessContext> {
   const user = await requireUser();
-  if (user.role !== "manager") {
+  const [activeMesses, cookieMessId] = await Promise.all([
+    getUserActiveMesses(user.id),
+    readActiveMessCookie(),
+  ]);
+
+  if (activeMesses.length === 0) {
+    redirect("/messes");
+  }
+
+  const current =
+    (cookieMessId
+      ? activeMesses.find((m) => m.messId === cookieMessId)
+      : undefined) ?? activeMesses[0];
+
+  return {
+    user,
+    mess: {
+      id: current.messId,
+      name: current.messName,
+    },
+    membership: {
+      id: current.memberId,
+      role: current.role,
+      lunch: current.lunch,
+      dinner: current.dinner,
+    },
+    messes: activeMesses,
+  };
+}
+
+export async function requireMessManager(): Promise<MessContext> {
+  const context = await requireMessContext();
+  if (context.membership.role !== "manager") {
     redirect("/");
   }
-  return user;
+  return context;
 }
 
 /** Uncached session check for Server Actions and Route Handlers. */
@@ -82,10 +151,41 @@ export async function requireActionUser(): Promise<AuthUser> {
   return user;
 }
 
-export async function requireActionManager(): Promise<AuthUser> {
+export async function requireActionMessMember(messId: string): Promise<{
+  user: AuthUser;
+  membership: { id: string; messId: string; role: UserRole };
+}> {
   const user = await requireActionUser();
-  if (user.role !== "manager") {
+  const [membership] = await db
+    .select({
+      id: messMembers.id,
+      messId: messMembers.messId,
+      role: messMembers.role,
+    })
+    .from(messMembers)
+    .where(
+      and(
+        eq(messMembers.messId, messId),
+        eq(messMembers.userId, user.id),
+        eq(messMembers.status, "active")
+      )
+    )
+    .limit(1);
+
+  if (!membership) {
     throw new Error("Forbidden");
   }
-  return user;
+
+  return { user, membership };
+}
+
+export async function requireActionMessManager(messId: string): Promise<{
+  user: AuthUser;
+  membership: { id: string; messId: string; role: UserRole };
+}> {
+  const result = await requireActionMessMember(messId);
+  if (result.membership.role !== "manager") {
+    throw new Error("Forbidden");
+  }
+  return result;
 }

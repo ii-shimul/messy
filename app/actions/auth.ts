@@ -1,27 +1,40 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, eq, gt, ne } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { recordAuditLog } from "@/db/audit";
-import { users } from "@/db/schema";
+import { messMembers, messes, months, users } from "@/db/schema";
+import { getUserActiveMesses } from "@/lib/auth";
 import { normalizeBdPhone } from "@/lib/phone";
-import { clearSessionCookie, setSessionCookie } from "@/lib/session";
+import {
+  clearActiveMessCookie,
+  clearSessionCookie,
+  readSessionCookie,
+  setActiveMessCookie,
+  setSessionCookie,
+} from "@/lib/session";
+import { getDhakaMonth } from "@/lib/time";
 
 export type AuthFormState = {
   error?: string;
 } | null;
 
-const LoginSchema = z.object({
-  phone: z.string().trim().min(1, "Phone number is required."),
-  password: z.string().min(1, "Password is required."),
-});
-
-const AcceptInviteSchema = z
+const SignupSchema = z
   .object({
-    token: z.string().trim().min(16, "Invalid invite link."),
+    name: z
+      .string()
+      .trim()
+      .min(2, "Name must be at least 2 characters.")
+      .max(60, "Name is too long."),
+    phone: z.string().trim().min(1, "Phone number is required."),
+    messName: z
+      .string()
+      .trim()
+      .min(2, "Mess name must be at least 2 characters.")
+      .max(60, "Mess name is too long."),
     password: z.string().min(8, "Password must be at least 8 characters."),
     confirmPassword: z.string().min(1, "Please confirm your password."),
   })
@@ -29,6 +42,141 @@ const AcceptInviteSchema = z
     message: "Passwords do not match.",
     path: ["confirmPassword"],
   });
+
+const LoginSchema = z.object({
+  phone: z.string().trim().min(1, "Phone number is required."),
+  password: z.string().min(1, "Password is required."),
+});
+
+const AcceptInviteBaseSchema = z.object({
+  token: z.string().trim().min(16, "Invalid invite link."),
+  password: z.string().optional(),
+  confirmPassword: z.string().optional(),
+});
+
+export async function signupAction(
+  _prevState: AuthFormState,
+  formData: FormData
+): Promise<AuthFormState> {
+  const parsed = SignupSchema.safeParse({
+    name: formData.get("name"),
+    phone: formData.get("phone"),
+    messName: formData.get("messName"),
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+  }
+
+  const canonicalPhone = normalizeBdPhone(parsed.data.phone);
+  if (!canonicalPhone) {
+    return {
+      error: "Enter a valid Bangladesh phone number (e.g. 01712345678).",
+    };
+  }
+
+  const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+  const currentMonth = getDhakaMonth();
+
+  const result = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({
+        id: users.id,
+        status: users.status,
+        tokenVersion: users.tokenVersion,
+      })
+      .from(users)
+      .where(eq(users.phone, canonicalPhone))
+      .limit(1);
+
+    if (existing?.status === "active") {
+      return { conflict: true as const };
+    }
+
+    let userId: string;
+    let tokenVersion: number;
+
+    if (existing) {
+      tokenVersion = existing.tokenVersion + 1;
+      await tx
+        .update(users)
+        .set({
+          name: parsed.data.name,
+          passwordHash,
+          status: "active",
+          tokenVersion,
+        })
+        .where(eq(users.id, existing.id));
+      userId = existing.id;
+    } else {
+      const [insertedUser] = await tx
+        .insert(users)
+        .values({
+          name: parsed.data.name,
+          phone: canonicalPhone,
+          passwordHash,
+          status: "active",
+        })
+        .returning({ id: users.id, tokenVersion: users.tokenVersion });
+      userId = insertedUser.id;
+      tokenVersion = insertedUser.tokenVersion;
+    }
+
+    const [createdMess] = await tx
+      .insert(messes)
+      .values({
+        name: parsed.data.messName,
+        createdBy: userId,
+      })
+      .returning({ id: messes.id, name: messes.name });
+
+    await tx.insert(messMembers).values({
+      messId: createdMess.id,
+      userId,
+      role: "manager",
+      status: "active",
+      lunch: true,
+      dinner: true,
+    });
+
+    await tx.insert(months).values({
+      messId: createdMess.id,
+      month: currentMonth,
+      status: "open",
+    });
+
+    await recordAuditLog(tx, {
+      messId: createdMess.id,
+      actorUserId: userId,
+      action: "CREATE",
+      targetTable: "messes",
+      targetId: createdMess.id,
+      newData: {
+        messName: createdMess.name,
+        managerName: parsed.data.name,
+        phone: canonicalPhone,
+      },
+      reason: "User signed up and created mess",
+    });
+
+    return {
+      conflict: false as const,
+      userId,
+      tokenVersion,
+      messId: createdMess.id,
+    };
+  });
+
+  if (result.conflict) {
+    return { error: "Phone number already registered. Please sign in." };
+  }
+
+  await setSessionCookie(result.userId, result.tokenVersion);
+  await setActiveMessCookie(result.messId);
+  redirect("/");
+}
 
 export async function loginAction(
   _prevState: AuthFormState,
@@ -45,7 +193,9 @@ export async function loginAction(
 
   const canonicalPhone = normalizeBdPhone(parsed.data.phone);
   if (!canonicalPhone) {
-    return { error: "Enter a valid Bangladesh phone number (e.g. 01712345678)." };
+    return {
+      error: "Enter a valid Bangladesh phone number (e.g. 01712345678).",
+    };
   }
 
   const [user] = await db
@@ -63,16 +213,10 @@ export async function loginAction(
     return { error: "Invalid phone number or password." };
   }
 
-  if (user.status === "pending") {
-    return { error: "Account not activated yet. Open your WhatsApp invite link." };
-  }
-
-  if (user.status === "inactive") {
-    return { error: "Account is deactivated. Contact your manager." };
-  }
-
-  if (!user.passwordHash) {
-    return { error: "Password not set. Ask your manager for a new invite link." };
+  if (user.status === "pending" || !user.passwordHash) {
+    return {
+      error: "Account not activated yet. Open your WhatsApp invite link or sign up.",
+    };
   }
 
   const passwordValid = await bcrypt.compare(
@@ -83,12 +227,21 @@ export async function loginAction(
     return { error: "Invalid phone number or password." };
   }
 
+  const activeMesses = await getUserActiveMesses(user.id);
   await setSessionCookie(user.id, user.tokenVersion);
-  redirect("/");
+
+  if (activeMesses.length > 0) {
+    await setActiveMessCookie(activeMesses[0].messId);
+    redirect("/");
+  }
+
+  await clearActiveMessCookie();
+  redirect("/messes");
 }
 
 export async function logoutAction(): Promise<void> {
   await clearSessionCookie();
+  await clearActiveMessCookie();
   redirect("/login");
 }
 
@@ -96,73 +249,170 @@ export async function acceptInviteAction(
   _prevState: AuthFormState,
   formData: FormData
 ): Promise<AuthFormState> {
-  const parsed = AcceptInviteSchema.safeParse({
+  const parsed = AcceptInviteBaseSchema.safeParse({
     token: formData.get("token"),
-    password: formData.get("password"),
-    confirmPassword: formData.get("confirmPassword"),
+    password:
+      typeof formData.get("password") === "string"
+        ? formData.get("password")
+        : undefined,
+    confirmPassword:
+      typeof formData.get("confirmPassword") === "string"
+        ? formData.get("confirmPassword")
+        : undefined,
   });
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
   }
 
-  const passwordHash = await bcrypt.hash(parsed.data.password, 12);
   const now = new Date();
-
-  const activated = await db.transaction(async (tx) => {
-    const [target] = await tx
-      .select({
-        id: users.id,
-        status: users.status,
-        tokenVersion: users.tokenVersion,
-      })
-      .from(users)
-      .where(
-        and(
-          eq(users.inviteToken, parsed.data.token),
-          gt(users.inviteExpiresAt, now),
-          ne(users.status, "inactive")
-        )
+  const [inviteRow] = await db
+    .select({
+      memberId: messMembers.id,
+      messId: messMembers.messId,
+      userId: messMembers.userId,
+      memberStatus: messMembers.status,
+      userPasswordHash: users.passwordHash,
+      userStatus: users.status,
+      tokenVersion: users.tokenVersion,
+    })
+    .from(messMembers)
+    .innerJoin(users, eq(messMembers.userId, users.id))
+    .where(
+      and(
+        eq(messMembers.inviteToken, parsed.data.token),
+        gt(messMembers.inviteExpiresAt, now),
+        eq(messMembers.status, "pending")
       )
-      .limit(1);
+    )
+    .limit(1);
 
-    if (!target) {
-      return null;
+  if (!inviteRow) {
+    return { error: "This invite link is invalid or has expired." };
+  }
+
+  if (!inviteRow.userPasswordHash) {
+    const pw = parsed.data.password ?? "";
+    const confirmPw = parsed.data.confirmPassword ?? "";
+    if (pw.length < 8) {
+      return { error: "Password must be at least 8 characters." };
+    }
+    if (pw !== confirmPw) {
+      return { error: "Passwords do not match." };
     }
 
-    const nextTokenVersion = target.tokenVersion + 1;
+    const newHash = await bcrypt.hash(pw, 12);
+    const nextTokenVersion = inviteRow.tokenVersion + 1;
 
-    await tx
-      .update(users)
+    const ok = await db.transaction(async (tx) => {
+      const [updatedMember] = await tx
+        .update(messMembers)
+        .set({
+          status: "active",
+          inviteToken: null,
+          inviteExpiresAt: null,
+        })
+        .where(
+          and(
+            eq(messMembers.id, inviteRow.memberId),
+            eq(messMembers.status, "pending")
+          )
+        )
+        .returning({ id: messMembers.id });
+
+      if (!updatedMember) {
+        return false;
+      }
+
+      await tx
+        .update(users)
+        .set({
+          passwordHash: newHash,
+          status: "active",
+          tokenVersion: nextTokenVersion,
+        })
+        .where(eq(users.id, inviteRow.userId));
+
+      await recordAuditLog(tx, {
+        messId: inviteRow.messId,
+        actorUserId: inviteRow.userId,
+        action: "UPDATE",
+        targetTable: "mess_members",
+        targetId: inviteRow.memberId,
+        oldData: { status: "pending" },
+        newData: { status: "active", accountActivated: true },
+        reason: "New user set password and joined mess",
+      });
+
+      return true;
+    });
+
+    if (!ok) {
+      return { error: "This invite link has already been used." };
+    }
+
+    await setSessionCookie(inviteRow.userId, nextTokenVersion);
+    await setActiveMessCookie(inviteRow.messId);
+    redirect("/");
+  }
+
+  const session = await readSessionCookie();
+  const isAlreadySignedInAsInvitee =
+    session !== null &&
+    session.userId === inviteRow.userId &&
+    session.tokenVersion === inviteRow.tokenVersion &&
+    inviteRow.userStatus === "active";
+
+  if (!isAlreadySignedInAsInvitee) {
+    const pw = parsed.data.password ?? "";
+    if (!pw) {
+      return { error: "Enter your existing messy password to join this mess." };
+    }
+    const matches = await bcrypt.compare(pw, inviteRow.userPasswordHash);
+    if (!matches) {
+      return { error: "Incorrect password for this messy account." };
+    }
+  }
+
+  const ok = await db.transaction(async (tx) => {
+    const [updatedMember] = await tx
+      .update(messMembers)
       .set({
-        passwordHash,
         status: "active",
-        tokenVersion: nextTokenVersion,
         inviteToken: null,
         inviteExpiresAt: null,
       })
-      .where(eq(users.id, target.id));
+      .where(
+        and(
+          eq(messMembers.id, inviteRow.memberId),
+          eq(messMembers.status, "pending")
+        )
+      )
+      .returning({ id: messMembers.id });
+
+    if (!updatedMember) {
+      return false;
+    }
 
     await recordAuditLog(tx, {
-      actorUserId: target.id,
+      messId: inviteRow.messId,
+      actorUserId: inviteRow.userId,
       action: "UPDATE",
-      targetTable: "users",
-      targetId: target.id,
-      oldData: { status: target.status },
-      newData: { status: "active", passwordSet: true },
-      reason:
-        target.status === "pending"
-          ? "Account activated via invite link"
-          : "Password reset via invite link",
+      targetTable: "mess_members",
+      targetId: inviteRow.memberId,
+      oldData: { status: "pending" },
+      newData: { status: "active" },
+      reason: "Existing user accepted mess invite",
     });
 
-    return { id: target.id, tokenVersion: nextTokenVersion };
+    return true;
   });
 
-  if (!activated) {
-    return { error: "This invite link is invalid or expired." };
+  if (!ok) {
+    return { error: "This invite link has already been used." };
   }
 
-  await setSessionCookie(activated.id, activated.tokenVersion);
+  await setSessionCookie(inviteRow.userId, inviteRow.tokenVersion);
+  await setActiveMessCookie(inviteRow.messId);
   redirect("/");
 }
