@@ -2,12 +2,14 @@
 
 import bcrypt from "bcryptjs";
 import { and, eq, gt } from "drizzle-orm";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { recordAuditLog } from "@/db/audit";
 import { messMembers, messes, months, users } from "@/db/schema";
 import { getUserActiveMesses } from "@/lib/auth";
+import { messTags } from "@/lib/cache-tags";
 import { normalizeBdPhone } from "@/lib/phone";
 import {
   clearActiveMessCookie,
@@ -351,6 +353,9 @@ export async function acceptInviteAction(
       return { error: "This invite link has already been used." };
     }
 
+    updateTag(messTags.members(inviteRow.messId));
+    updateTag(messTags.meals(inviteRow.messId));
+    updateTag(messTags.history(inviteRow.messId));
     await setSessionCookie(inviteRow.userId, nextTokenVersion);
     await setActiveMessCookie(inviteRow.messId);
     redirect("/");
@@ -412,6 +417,9 @@ export async function acceptInviteAction(
     return { error: "This invite link has already been used." };
   }
 
+  updateTag(messTags.members(inviteRow.messId));
+  updateTag(messTags.meals(inviteRow.messId));
+  updateTag(messTags.history(inviteRow.messId));
   await setSessionCookie(inviteRow.userId, inviteRow.tokenVersion);
   await setActiveMessCookie(inviteRow.messId);
   redirect("/");

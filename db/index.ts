@@ -15,7 +15,13 @@ export function getDb(): DbClient {
     if (!connectionString) {
       throw new Error("DATABASE_URL is not set");
     }
-    const pool = globalForDb.neonPool ?? new Pool({ connectionString });
+    const pool =
+      globalForDb.neonPool ??
+      new Pool({
+        connectionString,
+        max: 10,
+        idleTimeoutMillis: 20_000,
+      });
     globalForDb.neonPool = pool;
     globalForDb.drizzleDb = drizzle(pool, { schema });
   }

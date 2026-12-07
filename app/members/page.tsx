@@ -1,11 +1,15 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { asc, eq } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
+import { AppShell } from "@/components/app-shell";
 import { db } from "@/db";
 import { messMembers, users } from "@/db/schema";
 import { requireMessManager } from "@/lib/auth";
+import { messTags } from "@/lib/cache-tags";
 import { buildWhatsAppInviteUrl } from "@/lib/phone";
+import { getUnreadNotificationCount } from "@/lib/queries";
+import { getDhakaToday } from "@/lib/time";
 import { MembersClient, type MemberSummary } from "./members-client";
 
 async function getOrigin(): Promise<string> {
@@ -19,11 +23,11 @@ async function getOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-async function fetchMessMembers(
-  messId: string,
-  messName: string,
-  origin: string
-): Promise<MemberSummary[]> {
+async function fetchMessMemberRows(messId: string) {
+  "use cache";
+  cacheLife("messData");
+  cacheTag(messTags.members(messId));
+
   const rows = await db
     .select({
       memberId: messMembers.id,
@@ -40,12 +44,33 @@ async function fetchMessMembers(
     .where(eq(messMembers.messId, messId))
     .orderBy(asc(messMembers.createdAt));
 
+  return rows.map((row) => ({
+    memberId: row.memberId,
+    userId: row.userId,
+    name: row.name,
+    phone: row.phone,
+    role: row.role,
+    status: row.status,
+    inviteToken: row.inviteToken,
+    inviteExpiresAtMs: row.inviteExpiresAt
+      ? row.inviteExpiresAt.getTime()
+      : null,
+  }));
+}
+
+async function fetchMessMembers(
+  messId: string,
+  messName: string,
+  origin: string
+): Promise<MemberSummary[]> {
+  const rows = await fetchMessMemberRows(messId);
   const now = Date.now();
+
   return rows.map((row) => {
     const hasActiveInvite =
       Boolean(row.inviteToken) &&
-      row.inviteExpiresAt !== null &&
-      row.inviteExpiresAt.getTime() > now &&
+      row.inviteExpiresAtMs !== null &&
+      row.inviteExpiresAtMs > now &&
       row.status === "pending";
 
     const inviteUrl = hasActiveInvite
@@ -68,53 +93,42 @@ async function fetchMessMembers(
 }
 
 async function MembersContent() {
-  const [{ user, mess }, origin] = await Promise.all([
+  const [context, origin] = await Promise.all([
     requireMessManager(),
     getOrigin(),
   ]);
-  const members = await fetchMessMembers(mess.id, mess.name, origin);
+  const [members, unreadCount] = await Promise.all([
+    fetchMessMembers(context.mess.id, context.mess.name, origin),
+    getUnreadNotificationCount(context.mess.id, context.user.id),
+  ]);
+  const today = getDhakaToday();
 
   return (
-    <MembersClient
-      messId={mess.id}
-      messName={mess.name}
-      currentUserId={user.id}
-      origin={origin}
-      members={members}
-    />
+    <AppShell context={context} today={today} unreadCount={unreadCount}>
+      <MembersClient
+        messId={context.mess.id}
+        messName={context.mess.name}
+        currentUserId={context.user.id}
+        origin={origin}
+        members={members}
+      />
+    </AppShell>
   );
 }
 
 export default function MembersPage() {
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-6">
-      <header className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
-            Members & Invites
-          </h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Manager access control
-          </p>
-        </div>
-        <Link
-          href="/"
-          className="rounded-xl border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          Dashboard
-        </Link>
-      </header>
-
-      <Suspense
-        fallback={
-          <div className="space-y-4">
-            <div className="h-44 animate-pulse rounded-2xl bg-zinc-100 dark:bg-zinc-800" />
-            <div className="h-64 animate-pulse rounded-2xl bg-zinc-100 dark:bg-zinc-800" />
+    <Suspense
+      fallback={
+        <div className="min-h-dvh bg-[#F3EEE3] px-4 py-6">
+          <div className="mx-auto max-w-2xl space-y-4">
+            <div className="h-44 border border-[#D6CFC0] bg-[#FAF7F0]" />
+            <div className="h-64 border border-[#D6CFC0] bg-[#FAF7F0]" />
           </div>
-        }
-      >
-        <MembersContent />
-      </Suspense>
-    </main>
+        </div>
+      }
+    >
+      <MembersContent />
+    </Suspense>
   );
 }

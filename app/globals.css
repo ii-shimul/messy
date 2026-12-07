@@ -1,20 +1,60 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --color-bone-paper: #f3eee3;
+  --color-bone-elevated: #faf7f0;
+  --color-iron-black: #1a1a1a;
+  --color-slate-ink: #6b6b6b;
+  --color-ash-rule: #b7b7b7;
+  --color-hairline-warm: #d6cfc0;
+  --color-rubric-vermilion: #c23a2a;
+  --color-rubric-tint: #f9ecea;
+  --color-moss-settled: #2b6a45;
+  --color-moss-tint: #eaf3ed;
+  --color-amber-pending: #b45309;
+  --color-amber-tint: #fef3c7;
+  --radius-none: 0px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--color-bone-paper);
+  --color-surface: var(--color-bone-elevated);
+  --color-foreground: var(--color-iron-black);
+  --color-muted: var(--color-slate-ink);
+  --color-border: var(--color-hairline-warm);
+  --color-border-strong: var(--color-iron-black);
+  --color-accent: var(--color-rubric-vermilion);
+  --color-accent-tint: var(--color-rubric-tint);
+  --color-ok: var(--color-moss-settled);
+  --color-ok-tint: var(--color-moss-tint);
+  --color-warn: var(--color-amber-pending);
+  --color-warn-tint: var(--color-amber-tint);
+  --font-serif: Georgia, "Liberation Serif", "Times New Roman", serif;
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background-color: var(--color-bone-paper);
+  color: var(--color-iron-black);
+  caret-color: var(--color-rubric-vermilion);
+}
+
+::selection {
+  background-color: var(--color-iron-black);
+  color: var(--color-bone-elevated);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
 }

@@ -63,11 +63,11 @@ export function MembersClient({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+      <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-5">
+        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
           Invite Roommate to {messName}
         </h2>
-        <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mt-0.5 text-sm text-[#6B6B6B]">
           Generates a 48-hour WhatsApp invite link for this mess.
         </p>
 
@@ -78,7 +78,7 @@ export function MembersClient({
             <div>
               <label
                 htmlFor="member-name"
-                className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
                 Name
               </label>
@@ -89,14 +89,14 @@ export function MembersClient({
                 required
                 minLength={2}
                 placeholder="Karim"
-                className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C23A2A]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="member-phone"
-                className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
                 Bangladesh Phone
               </label>
@@ -107,7 +107,7 @@ export function MembersClient({
                 inputMode="tel"
                 required
                 placeholder="01712345678"
-                className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+                className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 font-mono text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C23A2A]"
               />
             </div>
           </div>
@@ -115,7 +115,7 @@ export function MembersClient({
           {state?.error ? (
             <p
               role="alert"
-              className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
+              className="border border-[#C23A2A] bg-[#F9ECEA] px-3 py-2 text-sm text-[#C23A2A]"
             >
               {state.error}
             </p>
@@ -124,15 +124,15 @@ export function MembersClient({
           <button
             type="submit"
             disabled={creating}
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60 sm:w-auto dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] transition-colors hover:border-[#1A1A1A] hover:bg-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-60 sm:w-auto"
           >
             {creating ? "Creating invite..." : "Create Invite"}
           </button>
         </form>
 
         {state?.created && createdInviteUrl && createdWhatsappUrl ? (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm dark:border-emerald-900 dark:bg-emerald-950/40">
-            <p className="font-medium text-emerald-900 dark:text-emerald-200">
+          <div className="mt-4 border border-[#2B6A45] bg-[#EAF3ED] p-3.5 text-sm">
+            <p className="font-bold text-[#2B6A45]">
               Invite ready for {state.created.name} (
               {formatBdPhoneLocal(state.created.phone)})
               {state.created.isExistingUser ? " · Existing messy user" : ""}
@@ -142,14 +142,14 @@ export function MembersClient({
                 href={createdWhatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                className="border border-[#2B6A45] bg-[#2B6A45] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#FAF7F0] hover:bg-[#1A1A1A] hover:border-[#1A1A1A]"
               >
                 Send on WhatsApp
               </a>
               <button
                 type="button"
                 onClick={() => handleCopy("new", createdInviteUrl)}
-                className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-200"
+                className="cursor-pointer border border-[#2B6A45] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#2B6A45] hover:bg-[#F3EEE3]"
               >
                 {copiedId === "new" ? "Copied!" : "Copy Invite Link"}
               </button>
@@ -158,12 +158,12 @@ export function MembersClient({
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+      <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-5">
+        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
           {messName} Members ({members.length})
         </h2>
 
-        <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ul className="mt-4 divide-y divide-[#D6CFC0]">
           {members.map((member) => (
             <li
               key={member.memberId}
@@ -171,25 +171,25 @@ export function MembersClient({
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                  <span className="font-bold text-[#1A1A1A]">
                     {member.name}
                   </span>
-                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium capitalize text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1A1A1A]">
                     {member.role}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${
+                    className={`border px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase ${
                       member.status === "active"
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                        ? "border-[#2B6A45] bg-[#EAF3ED] text-[#2B6A45]"
                         : member.status === "pending"
-                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                          : "bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                          ? "border-[#B45309] bg-[#FEF3C7] text-[#B45309]"
+                          : "border-[#B7B7B7] bg-[#F3EEE3] text-[#6B6B6B]"
                     }`}
                   >
                     {member.status}
                   </span>
                 </div>
-                <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="mt-0.5 font-mono text-xs text-[#6B6B6B] tabular-nums">
                   {formatBdPhoneLocal(member.phone)}
                 </p>
               </div>
@@ -201,7 +201,7 @@ export function MembersClient({
                       href={member.whatsappUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                      className="border border-[#2B6A45] bg-[#2B6A45] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#FAF7F0] hover:bg-[#1A1A1A] hover:border-[#1A1A1A]"
                     >
                       WhatsApp Invite
                     </a>
@@ -210,7 +210,7 @@ export function MembersClient({
                       onClick={() =>
                         handleCopy(member.memberId, member.inviteUrl!)
                       }
-                      className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
                     >
                       {copiedId === member.memberId ? "Copied!" : "Copy Link"}
                     </button>
@@ -227,7 +227,7 @@ export function MembersClient({
                     />
                     <button
                       type="submit"
-                      className="rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
                     >
                       New Invite
                     </button>
@@ -252,10 +252,10 @@ export function MembersClient({
                     />
                     <button
                       type="submit"
-                      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${
+                      className={`cursor-pointer border px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase ${
                         member.status === "inactive"
-                          ? "border border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"
-                          : "border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300"
+                          ? "border-[#2B6A45] bg-[#EAF3ED] text-[#2B6A45] hover:bg-[#2B6A45] hover:text-[#FAF7F0]"
+                          : "border-[#C23A2A] bg-[#F9ECEA] text-[#C23A2A] hover:bg-[#C23A2A] hover:text-[#FAF7F0]"
                       }`}
                     >
                       {member.status === "inactive"

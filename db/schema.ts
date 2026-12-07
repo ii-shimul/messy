@@ -308,6 +308,11 @@ export const notifications = pgTable(
       table.recipientUserId,
       table.isRead
     ),
+    index("notifications_mess_recipient_created_idx").on(
+      table.messId,
+      table.recipientUserId,
+      table.createdAt
+    ),
   ]
 );
 

@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T00:35:00+06:00",
+  "title": "Design System: messy",
+  "seededFrom": {
+    "world": "rw-centre-rail-reference-setting",
+    "seed": "seed:4a3e03a615674aaf"
+  },
+  "extensions": {
+    "colorMeta": {
+      "bone-paper": {
+        "role": "neutral",
+        "displayName": "Bone Paper",
+        "canonical": "#F3EEE3",
+        "tonalRamp": ["#24201A", "#463F34", "#6B6152", "#928675", "#B8AE9D", "#D6CFC0", "#EAE4D7", "#F3EEE3"]
+      },
+      "bone-elevated": {
+        "role": "neutral",
+        "displayName": "Bone Elevated",
+        "canonical": "#FAF7F0",
+        "tonalRamp": ["#28241D", "#4C463B", "#736B5C", "#9A9181", "#BFB7A8", "#DFD9CB", "#EFECE2", "#FAF7F0"]
+      },
+      "iron-black": {
+        "role": "neutral",
+        "displayName": "Iron Black",
+        "canonical": "#1A1A1A",
+        "tonalRamp": ["#1A1A1A", "#333333", "#4D4D4D", "#6B6B6B", "#8F8F8F", "#B7B7B7", "#D9D9D9", "#F2F2F2"]
+      },
+      "slate-ink": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#6B6B6B",
+        "tonalRamp": ["#1F1F1F", "#383838", "#525252", "#6B6B6B", "#8A8A8A", "#A8A8A8", "#CCCCCC", "#EDEDED"]
+      },
+      "ash-rule": {
+        "role": "neutral",
+        "displayName": "Ash Rule",
+        "canonical": "#B7B7B7",
+        "tonalRamp": ["#242424", "#404040", "#5E5E5E", "#7D7D7D", "#9B9B9B", "#B7B7B7", "#D6D6D6", "#F0F0F0"]
+      },
+      "rubric-vermilion": {
+        "role": "primary",
+        "displayName": "Rubric Vermilion",
+        "canonical": "#C23A2A",
+        "tonalRamp": ["#3D100B", "#641A12", "#8E261B", "#C23A2A", "#D65A4A", "#E58577", "#F2B6AD", "#F9ECEA"]
+      },
+      "moss-settled": {
+        "role": "semantic",
+        "displayName": "Moss Settled",
+        "canonical": "#2B6A45",
+        "tonalRamp": ["#0E2618", "#173D27", "#215436", "#2B6A45", "#43875F", "#6AA683", "#A4CBB4", "#EAF3ED"]
+      },
+      "amber-pending": {
+        "role": "semantic",
+        "displayName": "Amber Pending",
+        "canonical": "#B45309",
+        "tonalRamp": ["#3B1A03", "#5E2B05", "#883F07", "#B45309", "#D97706", "#F59E0B", "#FCD34D", "#FEF3C7"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Serif", "purpose": "Active mess titles and main page headings." },
+      "headline": { "displayName": "Section Headline", "purpose": "Register and matrix section headers." },
+      "title": { "displayName": "Row Title", "purpose": "Meal rows, member names, and action labels." },
+      "body": { "displayName": "Body Sans", "purpose": "Forms, helper descriptions, and audit reasons." },
+      "label": { "displayName": "Apparatus Small Caps", "purpose": "Rubric section keys, stamped tags, and navigation tabs." },
+      "mono": { "displayName": "Tabular Matrix", "purpose": "Meals Sheet cells, cook counts, and 2-decimal BDT balances." }
+    },
+    "shadows": [
+      { "name": "none", "value": "none", "purpose": "Flat-by-default paper plates; hierarchy uses 1px hairline borders and inverted #1A1A1A strips." }
+    ],
+    "motion": [
+      { "name": "detent-snap", "value": "150ms cubic-bezier(0.2, 0, 0, 1)", "purpose": "Crisp state changes on meal ON/OFF detents and buttons." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary form submission and manager create/save action.",
+      "html": "<button class=\"ds-btn-primary\">SAVE MEAL EDIT</button>",
+      "css": ".ds-btn-primary { background: var(--color-rubric-vermilion, #C23A2A); color: var(--color-bone-elevated, #FAF7F0); border: 1px solid var(--color-rubric-vermilion, #C23A2A); border-radius: 0px; padding: 10px 16px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background 150ms cubic-bezier(0.2, 0, 0, 1); } .ds-btn-primary:hover { background: var(--color-iron-black, #1A1A1A); border-color: var(--color-iron-black, #1A1A1A); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-rubric-vermilion, #C23A2A); outline-offset: 2px; }"
+    },
+    {
+      "name": "Inverted Data Strip",
+      "kind": "card",
+      "refersTo": "inverted-strip",
+      "description": "High-contrast #1A1A1A summary bar uniting Cook Count, Today's Shopper, and Month Status.",
+      "html": "<div class=\"ds-strip\"><div><div class=\"ds-strip-k\">COOK TODAY</div><div class=\"ds-strip-v\">14 MEALS</div></div><div><div class=\"ds-strip-k\">SHOPPER</div><div class=\"ds-strip-v\">KARIM</div></div><div><div class=\"ds-strip-k\">MONTH</div><div class=\"ds-strip-v\">DEC OPEN</div></div></div>",
+      "css": ".ds-strip { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--color-iron-black, #1A1A1A); color: var(--color-bone-elevated, #FAF7F0); } .ds-strip > div { padding: 12px 14px; border-right: 1px solid rgba(250, 247, 240, 0.22); } .ds-strip > div:last-child { border-right: none; } .ds-strip-k { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.72; } .ds-strip-v { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 3px; }"
+    },
+    {
+      "name": "Meal Detent Toggle",
+      "kind": "button",
+      "refersTo": "detent-active",
+      "description": "Sharp ON/OFF meal switch detent used on Dashboard and Meals Sheet.",
+      "html": "<div style=\"display:flex;gap:8px;\"><button class=\"ds-detent-on\">ON [1]</button><button class=\"ds-detent-off\">OFF [0]</button></div>",
+      "css": ".ds-detent-on { background: var(--color-rubric-vermilion, #C23A2A); color: var(--color-bone-elevated, #FAF7F0); border: 1px solid var(--color-rubric-vermilion, #C23A2A); border-radius: 0px; padding: 8px 14px; font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; cursor: pointer; } .ds-detent-on:hover { background: #1A1A1A; border-color: #1A1A1A; } .ds-detent-off { background: var(--color-bone-paper, #F3EEE3); color: var(--color-iron-black, #1A1A1A); border: 1px solid var(--color-iron-black, #1A1A1A); border-radius: 0px; padding: 8px 14px; font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; cursor: pointer; } .ds-detent-off:hover { background: #E7E0D0; }"
+    },
+    {
+      "name": "Text Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Zero-radius input for phone numbers, passwords, meal counts, and edit reasons.",
+      "html": "<input class=\"ds-input\" type=\"tel\" value=\"01712345678\" aria-label=\"Bangladesh Phone\" />",
+      "css": ".ds-input { width: 100%; background: var(--color-bone-elevated, #FAF7F0); color: var(--color-iron-black, #1A1A1A); border: 1px solid var(--color-ash-rule, #B7B7B7); border-radius: 0px; padding: 10px 12px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; outline: none; } .ds-input:focus-visible { border-color: var(--color-iron-black, #1A1A1A); outline: 2px solid var(--color-rubric-vermilion, #C23A2A); outline-offset: 1px; }"
+    },
+    {
+      "name": "Status Stamp",
+      "kind": "chip",
+      "refersTo": "detent-inactive",
+      "description": "Stamped status indicator for active, pending, and locked states.",
+      "html": "<div style=\"display:flex;gap:8px;\"><span class=\"ds-stamp ds-stamp-ok\">OPEN</span><span class=\"ds-stamp ds-stamp-warn\">PENDING</span><span class=\"ds-stamp ds-stamp-lock\">LOCKED</span></div>",
+      "css": ".ds-stamp { display: inline-block; padding: 3px 7px; border-radius: 0px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid; } .ds-stamp-ok { color: #2B6A45; background: #EAF3ED; border-color: #2B6A45; } .ds-stamp-warn { color: #B45309; background: #FEF3C7; border-color: #B45309; } .ds-stamp-lock { color: #C23A2A; background: #F9ECEA; border-color: #C23A2A; }"
+    },
+    {
+      "name": "Keyed Register Row",
+      "kind": "card",
+      "refersTo": "surface-plate",
+      "description": "Three-column register row uniting label, rubric key, and tabular monospace value.",
+      "html": "<div class=\"ds-rail-row\"><div><div class=\"ds-rail-title\">Lunch (Dec 08)</div><div class=\"ds-rail-sub\">Regular: 1 · Guest: 0</div></div><span class=\"ds-rail-key\">L</span><span class=\"ds-rail-val\">ON [1]</span></div>",
+      "css": ".ds-rail-row { display: grid; grid-template-columns: 1fr 24px auto; align-items: center; gap: 8px; background: var(--color-bone-elevated, #FAF7F0); border: 1px solid #D6CFC0; border-radius: 0px; padding: 14px 16px; } .ds-rail-title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 700; color: #1A1A1A; } .ds-rail-sub { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; color: #6B6B6B; margin-top: 2px; } .ds-rail-key { font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; color: #C23A2A; text-align: center; } .ds-rail-val { font-family: ui-monospace, monospace; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #1A1A1A; }"
+    },
+    {
+      "name": "Bottom Navigation Bar",
+      "kind": "nav",
+      "refersTo": "surface-plate",
+      "description": "Five-tab hairline bottom bar with inverted active tab.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-active\" href=\"#\">HOME</a><a class=\"ds-nav-item\" href=\"#\">MEALS</a><a class=\"ds-nav-item\" href=\"#\">BAZAR</a><a class=\"ds-nav-item\" href=\"#\">MONEY</a><a class=\"ds-nav-item\" href=\"#\">HISTORY</a></nav>",
+      "css": ".ds-nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--color-bone-elevated, #FAF7F0); border-top: 2px solid #1A1A1A; } .ds-nav-item { padding: 12px 4px; text-align: center; text-decoration: none; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #6B6B6B; border-top: 2px solid transparent; border-right: 1px solid #D6CFC0; } .ds-nav-item:last-child { border-right: none; } .ds-nav-active { background: #1A1A1A; color: #FAF7F0; border-top-color: #C23A2A; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Inverted Reference Matrix",
+    "overview": "messy synthesizes the daylight editorial warmth of Centre-Rail Reference with the stark tabular rigor and high-contrast block inversions of Datamatics Lattice. Unbleached bone paper (#F3EEE3) and elevated plates (#FAF7F0) eliminate daytime phone glare, while solid Iron Black (#1A1A1A) inverted data strips, crisp 1px tick-bar rules, and monospace tabular grids lock attention onto today's cook count, meal switches, and two-decimal BDT settlements.\n\nBecause messy is an Operate-mode daily utility used across Android and iOS phones in Bangladesh, standard web controls and instant scannability always lead. Every corner stays strictly 0px, drop shadows stay absent, and Rubric Vermilion (#C23A2A) marks only active meal detents, focus outlines, section keys, and locked/alert brackets.",
+    "keyCharacteristics": [
+      "Unbleached bone ground (#F3EEE3) with warm elevated plates (#FAF7F0) and zero drop shadows.",
+      "High-contrast #1A1A1A inverted strips (#FAF7F0 text) for the COOK | SHOPPER | MONTH bar, active bottom-nav tab, and alert headers.",
+      "Strictly square 0px geometry across every button, input, detent, cell, and stamp.",
+      "Georgia serif titles paired with uppercase tracked sans apparatus labels, 1px calibrated header tick-bars, and tabular ui-monospace data matrices.",
+      "Single Rubric Vermilion (#C23A2A) primary accent paired with Moss Settled (#2B6A45) for positive balances and active states."
+    ],
+    "rules": [
+      { "name": "The Zero-Decoration Accent Rule", "body": "Rubric Vermilion (#C23A2A) appears only on active detents, primary actions, section keys, and focus/alert apparatus—never as decorative fills.", "section": "colors" },
+      { "name": "The Inverted Signal Rule", "body": "Solid Iron Black (#1A1A1A) inversion (#FAF7F0 ink) is reserved for high-priority structural anchors: the daily COOK | SHOPPER | MONTH strip, the active bottom-nav tab, and the active-day header column in the Meals Sheet.", "section": "colors" },
+      { "name": "The Tabular Matrix Rule", "body": "All meal grid cells, daily cook totals, dates, and 2-decimal BDT amounts render in ui-monospace with font-variant-numeric: tabular-nums.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Never use drop shadows or blurred glass; convey hierarchy through paper contrast, #1A1A1A structural inversions, and hairline borders.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do enforce 0px border-radius on every plate, button, badge, cell, and input (--radius-none: 0px).",
+      "Do format all BDT amounts to 2 decimal places and meal counts in tabular-nums monospace (+340.50 BDT, 1/1).",
+      "Do pair #1A1A1A inverted data strips with warm #F3EEE3 / #FAF7F0 paper surfaces to preserve daylight comfort.",
+      "Do keep form inputs at 16px (1rem) on mobile so iOS Safari never zooms on focus."
+    ],
+    "donts": [
+      "Don't add rounded-* classes, drop shadows (shadow-sm), or backdrop blurs.",
+      "Don't render full-screen #000000 dark canvases everywhere—keep inversion scoped to data strips, active tabs, and critical bars.",
+      "Don't use Rubric Vermilion (#C23A2A) for positive balances (use Moss Settled #2B6A45)."
+    ]
+  }
+}

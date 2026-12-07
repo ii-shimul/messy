@@ -2,12 +2,13 @@
 
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { recordAuditLog } from "@/db/audit";
 import { messMembers, messes, users } from "@/db/schema";
 import { requireActionMessManager } from "@/lib/auth";
+import { messTags } from "@/lib/cache-tags";
 import { normalizeBdPhone } from "@/lib/phone";
 
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
@@ -204,7 +205,8 @@ export async function createMemberInviteAction(
     return { error: result.error };
   }
 
-  revalidatePath("/members");
+  updateTag(messTags.members(parsed.data.messId));
+  updateTag(messTags.history(parsed.data.messId));
   return { created: result.created };
 }
 
@@ -262,7 +264,8 @@ export async function reissueInviteAction(formData: FormData): Promise<void> {
     });
   });
 
-  revalidatePath("/members");
+  updateTag(messTags.members(parsed.data.messId));
+  updateTag(messTags.history(parsed.data.messId));
 }
 
 export async function setMemberStatusAction(formData: FormData): Promise<void> {
@@ -328,5 +331,7 @@ export async function setMemberStatusAction(formData: FormData): Promise<void> {
     });
   });
 
-  revalidatePath("/members");
+  updateTag(messTags.members(parsed.data.messId));
+  updateTag(messTags.meals(parsed.data.messId));
+  updateTag(messTags.history(parsed.data.messId));
 }

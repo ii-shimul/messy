@@ -22,18 +22,18 @@ export function MessesClient({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+      <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-5">
+        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
           Your Messes ({messes.length})
         </h2>
 
         {messes.length === 0 ? (
-          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-2 text-sm text-[#6B6B6B]">
             You are not an active member of any mess yet. Create a new mess
             below or ask a manager for a WhatsApp invite link.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+          <ul className="mt-4 divide-y divide-[#D6CFC0]">
             {messes.map((mess) => {
               const isActive = mess.messId === activeMessId;
               return (
@@ -43,14 +43,14 @@ export function MessesClient({
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                      <span className="font-serif text-base font-bold text-[#1A1A1A]">
                         {mess.messName}
                       </span>
-                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium capitalize text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1A1A1A]">
                         {mess.role}
                       </span>
                       {isActive ? (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        <span className="border border-[#2B6A45] bg-[#EAF3ED] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#2B6A45]">
                           Active
                         </span>
                       ) : null}
@@ -61,7 +61,11 @@ export function MessesClient({
                     <input type="hidden" name="messId" value={mess.messId} />
                     <button
                       type="submit"
-                      className="rounded-xl border border-zinc-300 px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      className={`cursor-pointer border px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] ${
+                        isActive
+                          ? "border-[#1A1A1A] bg-[#1A1A1A] text-[#FAF7F0]"
+                          : "border-[#1A1A1A] bg-[#FAF7F0] text-[#1A1A1A] hover:bg-[#F3EEE3]"
+                      }`}
                     >
                       {isActive ? "Open" : "Switch"}
                     </button>
@@ -73,11 +77,11 @@ export function MessesClient({
         )}
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+      <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-5">
+        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
           Create New Mess
         </h2>
-        <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mt-0.5 text-sm text-[#6B6B6B]">
           You will become the Manager of the new mess.
         </p>
 
@@ -85,7 +89,7 @@ export function MessesClient({
           <div>
             <label
               htmlFor="new-mess-name"
-              className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+              className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
             >
               Mess Name
             </label>
@@ -96,14 +100,14 @@ export function MessesClient({
               required
               minLength={2}
               placeholder="Dhanmondi Flat 4B"
-              className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C23A2A]"
             />
           </div>
 
           {state?.error ? (
             <p
               role="alert"
-              className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/60 dark:text-red-300"
+              className="border border-[#C23A2A] bg-[#F9ECEA] px-3 py-2 text-sm text-[#C23A2A]"
             >
               {state.error}
             </p>
@@ -112,7 +116,7 @@ export function MessesClient({
           <button
             type="submit"
             disabled={creating}
-            className="w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60 sm:w-auto dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] transition-colors hover:border-[#1A1A1A] hover:bg-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-60 sm:w-auto"
           >
             {creating ? "Creating..." : "Create Mess"}
           </button>

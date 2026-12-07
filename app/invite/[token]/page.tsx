@@ -45,13 +45,13 @@ async function InviteGate({
   if (!invited) {
     return (
       <div className="space-y-4">
-        <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+        <p className="border border-[#B45309] bg-[#FEF3C7] px-3 py-2.5 text-sm text-[#B45309]">
           This invite link is invalid or has expired. Ask your manager to send a
           new WhatsApp invite.
         </p>
         <Link
           href="/login"
-          className="block w-full rounded-xl border border-zinc-300 px-4 py-2.5 text-center text-sm font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          className="block w-full border border-[#1A1A1A] bg-[#FAF7F0] px-4 py-2.5 text-center text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
         >
           Back to login
         </Link>
@@ -67,14 +67,12 @@ async function InviteGate({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl bg-zinc-100 px-3.5 py-2.5 text-sm dark:bg-zinc-800">
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+      <div className="border border-[#D6CFC0] bg-[#F3EEE3] px-3.5 py-3 text-sm">
+        <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
           Invited to {invited.messName}
-        </p>
-        <p className="mt-1 font-medium text-zinc-900 dark:text-zinc-100">
-          {invited.name}
-        </p>
-        <p className="text-zinc-600 dark:text-zinc-400">
+        </div>
+        <p className="mt-1 font-bold text-[#1A1A1A]">{invited.name}</p>
+        <p className="font-mono text-xs text-[#6B6B6B] tabular-nums">
           {formatBdPhoneLocal(invited.phone)}
         </p>
       </div>
@@ -87,20 +85,20 @@ export default function InvitePage({
   params,
 }: PageProps<"/invite/[token]">) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-8 dark:bg-zinc-950">
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mb-5">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+    <main className="flex min-h-dvh items-center justify-center bg-[#F3EEE3] px-4 py-8">
+      <div className="w-full max-w-sm border border-[#1A1A1A] border-t-2 bg-[#FAF7F0] p-6">
+        <div className="mb-5 border-b border-[#D6CFC0] pb-4">
+          <h1 className="font-serif text-2xl font-bold tracking-[-0.015em] text-[#1A1A1A]">
             Join mess
           </h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-[#6B6B6B]">
             Accept your invitation on messy.
           </p>
         </div>
 
         <Suspense
           fallback={
-            <div className="h-44 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800" />
+            <div className="h-44 border border-[#D6CFC0] bg-[#F3EEE3]" />
           }
         >
           <InviteGate paramsPromise={params} />

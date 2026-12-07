@@ -14,30 +14,30 @@ async function LoginGate() {
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-8 dark:bg-zinc-950">
-      <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+    <main className="flex min-h-dvh items-center justify-center bg-[#F3EEE3] px-4 py-8">
+      <div className="w-full max-w-sm border border-[#1A1A1A] border-t-2 bg-[#FAF7F0] p-6">
+        <div className="mb-6 border-b border-[#D6CFC0] pb-4">
+          <h1 className="font-serif text-2xl font-bold tracking-[-0.015em] text-[#1A1A1A]">
             messy
           </h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-[#6B6B6B]">
             Sign in with your Bangladesh phone number.
           </p>
         </div>
 
         <Suspense
           fallback={
-            <div className="h-48 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-800" />
+            <div className="h-48 border border-[#D6CFC0] bg-[#F3EEE3]" />
           }
         >
           <LoginGate />
         </Suspense>
 
-        <p className="mt-5 text-center text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mt-5 border-t border-[#D6CFC0] pt-4 text-center text-sm text-[#6B6B6B]">
           New here?{" "}
           <Link
             href="/signup"
-            className="font-semibold text-zinc-900 underline underline-offset-4 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
+            className="font-bold text-[#C23A2A] underline underline-offset-4 hover:text-[#1A1A1A]"
           >
             Create a mess
           </Link>

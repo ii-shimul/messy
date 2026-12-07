@@ -139,6 +139,21 @@ export async function readActiveMessCookie(): Promise<string | null> {
   return raw;
 }
 
+export async function readAuthCookies(): Promise<{
+  session: SessionPayload | null;
+  activeMessId: string | null;
+}> {
+  const cookieStore = await cookies();
+  const rawSession = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const rawActiveMess = cookieStore.get(ACTIVE_MESS_COOKIE_NAME)?.value;
+
+  return {
+    session: rawSession ? verifySessionToken(rawSession) : null,
+    activeMessId:
+      rawActiveMess && UUID_RE.test(rawActiveMess) ? rawActiveMess : null,
+  };
+}
+
 export async function clearActiveMessCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(ACTIVE_MESS_COOKIE_NAME);
