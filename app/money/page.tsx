@@ -141,7 +141,7 @@ async function MoneyContent({
       : summary.monthInfo.startDate;
 
   return (
-    <AppShell context={context} today={today} unreadCount={unreadCount}>
+    <AppShell context={context} unreadCount={unreadCount}>
       <MoneyClient
         messId={context.mess.id}
         currentUserId={context.user.id}

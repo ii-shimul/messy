@@ -107,7 +107,6 @@ async function DashboardContent() {
   return (
     <AppShell
       context={context}
-      today={today}
       unreadCount={data.unreadCount}
     >
       <DashboardClient

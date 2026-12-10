@@ -363,24 +363,17 @@ export function MealsSheetClient({
           <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
             {monthLabel}
           </h2>
-          <p className="mt-0.5 text-xs text-[#6B6B6B]">
-            Format: <span className="font-mono font-bold">Lunch/Dinner</span>.
-            {isManager
-              ? " Manager can edit any cell in open months."
-              : " You can edit your own today and future cells."}
+          <p className="mt-0.5 font-mono text-xs text-[#6B6B6B]">
+            Lunch / Dinner
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span
-            className={`border px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase ${
-              isClosed
-                ? "border-[#C23A2A] bg-[#F9ECEA] text-[#C23A2A]"
-                : "border-[#2B6A45] bg-[#EAF3ED] text-[#2B6A45]"
-            }`}
-          >
-            {monthStatus}
-          </span>
+          {isClosed ? (
+            <span className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
+              CLOSED
+            </span>
+          ) : null}
           <Link
             href={`/meals?month=${prevMonth}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"

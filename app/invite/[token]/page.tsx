@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
 import { messMembers, messes, users } from "@/db/schema";
@@ -36,6 +37,7 @@ async function InviteGate({
 }: {
   paramsPromise: Promise<{ token: string }>;
 }) {
+  await connection();
   const { token } = await paramsPromise;
   const [invited, signedInUser] = await Promise.all([
     lookupActiveInvite(token),

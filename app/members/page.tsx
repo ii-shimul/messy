@@ -9,7 +9,6 @@ import { requireMessManager } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
 import { buildWhatsAppInviteUrl } from "@/lib/phone";
 import { getUnreadNotificationCount } from "@/lib/queries";
-import { getDhakaToday } from "@/lib/time";
 import { MembersClient, type MemberSummary } from "./members-client";
 
 async function getOrigin(): Promise<string> {
@@ -101,13 +100,11 @@ async function MembersContent() {
     fetchMessMembers(context.mess.id, context.mess.name, origin),
     getUnreadNotificationCount(context.mess.id, context.user.id),
   ]);
-  const today = getDhakaToday();
 
   return (
-    <AppShell context={context} today={today} unreadCount={unreadCount}>
+    <AppShell context={context} unreadCount={unreadCount}>
       <MembersClient
         messId={context.mess.id}
-        messName={context.mess.name}
         currentUserId={context.user.id}
         origin={origin}
         members={members}

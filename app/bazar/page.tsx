@@ -174,7 +174,7 @@ async function BazarContent({
       : data.monthInfo.startDate;
 
   return (
-    <AppShell context={context} today={today} unreadCount={unreadCount}>
+    <AppShell context={context} unreadCount={unreadCount}>
       <BazarClient
         messId={context.mess.id}
         currentUserId={context.user.id}

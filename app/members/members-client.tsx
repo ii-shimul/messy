@@ -23,13 +23,11 @@ export type MemberSummary = {
 
 export function MembersClient({
   messId,
-  messName,
   currentUserId,
   origin,
   members,
 }: {
   messId: string;
-  messName: string;
   currentUserId: string;
   origin: string;
   members: MemberSummary[];
@@ -65,11 +63,8 @@ export function MembersClient({
     <div className="space-y-6">
       <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-5">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Invite Roommate to {messName}
+          Invite Roommate
         </h2>
-        <p className="mt-0.5 text-sm text-[#6B6B6B]">
-          Generates a 48-hour WhatsApp invite link for this mess.
-        </p>
 
         <form action={createAction} className="mt-4 space-y-3">
           <input type="hidden" name="messId" value={messId} />
@@ -160,7 +155,7 @@ export function MembersClient({
 
       <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-5">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          {messName} Members ({members.length})
+          Members ({members.length})
         </h2>
 
         <ul className="mt-4 divide-y divide-[#D6CFC0]">
@@ -174,20 +169,22 @@ export function MembersClient({
                   <span className="font-bold text-[#1A1A1A]">
                     {member.name}
                   </span>
-                  <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1A1A1A]">
-                    {member.role}
-                  </span>
-                  <span
-                    className={`border px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase ${
-                      member.status === "active"
-                        ? "border-[#2B6A45] bg-[#EAF3ED] text-[#2B6A45]"
-                        : member.status === "pending"
+                  {member.role === "manager" ? (
+                    <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1A1A1A]">
+                      manager
+                    </span>
+                  ) : null}
+                  {member.status !== "active" ? (
+                    <span
+                      className={`border px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase ${
+                        member.status === "pending"
                           ? "border-[#B45309] bg-[#FEF3C7] text-[#B45309]"
                           : "border-[#B7B7B7] bg-[#F3EEE3] text-[#6B6B6B]"
-                    }`}
-                  >
-                    {member.status}
-                  </span>
+                      }`}
+                    >
+                      {member.status}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-0.5 font-mono text-xs text-[#6B6B6B] tabular-nums">
                   {formatBdPhoneLocal(member.phone)}

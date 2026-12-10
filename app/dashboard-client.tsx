@@ -59,14 +59,9 @@ function GuestMealEditor({
   return (
     <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-4">
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
-            Guest Meals &amp; Custom Count
-          </h2>
-          <p className="mt-0.5 text-xs text-[#6B6B6B]">
-            Add extra guest meals for today or upcoming dates.
-          </p>
-        </div>
+        <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
+          Guest Meals
+        </h2>
         <button
           type="button"
           disabled={isClosed}
@@ -346,9 +341,6 @@ export function DashboardClient({
           <div className="mt-1 truncate font-mono text-base font-bold">
             {todayShopperName ?? "Unassigned"}
           </div>
-          <div className="font-mono text-[11px] text-[#D6CFC0]">
-            {todayShort}
-          </div>
         </div>
 
         <div className="px-3.5 py-3">
@@ -401,9 +393,11 @@ export function DashboardClient({
           <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
             Today&apos;s Meals ({todayShort})
           </h2>
-          <span className="border border-[#2B6A45] bg-[#EAF3ED] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#2B6A45]">
-            WHOLE-DAY OPEN
-          </span>
+          {isClosed ? (
+            <span className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
+              CLOSED
+            </span>
+          ) : null}
         </div>
 
         {toggleError ? (
@@ -416,13 +410,11 @@ export function DashboardClient({
         ) : null}
 
         <div className="divide-y divide-[#D6CFC0]">
-          <div className="grid grid-cols-[1fr_24px_auto] items-center gap-2 px-4 py-3.5">
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5">
             <div>
               <div className="text-[15px] font-bold text-[#1A1A1A]">Lunch</div>
-              <div className="mt-0.5 font-mono text-xs text-[#6B6B6B] tabular-nums">
-                Auto-switch: {lunchSwitch ? "ON" : "OFF"} · Today:{" "}
-                {optimisticMeals.myLunchCount}{" "}
-                {optimisticMeals.myLunchCount === 1 ? "meal" : "meals"}
+              <div className="mt-0.5 font-mono text-xs text-[#6B6B6B]">
+                Auto-switch: {lunchSwitch ? "ON" : "OFF"}
               </div>
             </div>
             <button
@@ -435,24 +427,21 @@ export function DashboardClient({
                   : "border-[#1A1A1A] bg-[#F3EEE3] text-[#1A1A1A] hover:bg-[#E7E0D0]"
               }`}
             >
-              {optimisticMeals.myLunchCount > 0
-                ? `ON [${optimisticMeals.myLunchCount}]`
-                : "OFF [0]"}
+              {optimisticMeals.myLunchCount > 1
+                ? `ON · ${optimisticMeals.myLunchCount}`
+                : optimisticMeals.myLunchCount === 1
+                  ? "ON"
+                  : "OFF"}
             </button>
           </div>
 
-          <div className="grid grid-cols-[1fr_24px_auto] items-center gap-2 px-4 py-3.5">
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5">
             <div>
               <div className="text-[15px] font-bold text-[#1A1A1A]">Dinner</div>
-              <div className="mt-0.5 font-mono text-xs text-[#6B6B6B] tabular-nums">
-                Auto-switch: {dinnerSwitch ? "ON" : "OFF"} · Today:{" "}
-                {optimisticMeals.myDinnerCount}{" "}
-                {optimisticMeals.myDinnerCount === 1 ? "meal" : "meals"}
+              <div className="mt-0.5 font-mono text-xs text-[#6B6B6B]">
+                Auto-switch: {dinnerSwitch ? "ON" : "OFF"}
               </div>
             </div>
-            <span className="text-center font-mono text-xs font-bold text-[#C23A2A]">
-              D
-            </span>
             <button
               type="button"
               disabled={isClosed || isToggling}
@@ -463,9 +452,11 @@ export function DashboardClient({
                   : "border-[#1A1A1A] bg-[#F3EEE3] text-[#1A1A1A] hover:bg-[#E7E0D0]"
               }`}
             >
-              {optimisticMeals.myDinnerCount > 0
-                ? `ON [${optimisticMeals.myDinnerCount}]`
-                : "OFF [0]"}
+              {optimisticMeals.myDinnerCount > 1
+                ? `ON · ${optimisticMeals.myDinnerCount}`
+                : optimisticMeals.myDinnerCount === 1
+                  ? "ON"
+                  : "OFF"}
             </button>
           </div>
         </div>
@@ -483,24 +474,16 @@ export function DashboardClient({
         aria-label="Monthly ledger snapshot"
         className="border border-[#1A1A1A] bg-[#FAF7F0] p-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6CFC0] pb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6CFC0] px-4 py-2.5">
           <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
             Monthly Ledger Snapshot
           </h2>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/bazar"
-              className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] underline underline-offset-4 hover:text-[#C23A2A]"
-            >
-              Bazar
-            </Link>
-            <Link
-              href="/money"
-              className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#C23A2A] underline underline-offset-4 hover:text-[#1A1A1A]"
-            >
-              Settlement
-            </Link>
-          </div>
+          <Link
+            href="/money"
+            className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#C23A2A] underline underline-offset-4 hover:text-[#1A1A1A]"
+          >
+            Details
+          </Link>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -552,46 +535,6 @@ export function DashboardClient({
             </div>
           </div>
         </div>
-      </section>
-
-      <section className="grid gap-3 sm:grid-cols-2">
-        <Link
-          href="/meals"
-          className="border border-[#D6CFC0] bg-[#FAF7F0] p-4 transition-colors hover:border-[#1A1A1A]"
-        >
-          <div className="font-serif text-base font-bold text-[#1A1A1A]">
-            Monthly Meals Sheet
-          </div>
-          <p className="mt-1 text-xs text-[#6B6B6B]">
-            Inspect all members&apos; daily counts and edit eligible cells.
-          </p>
-        </Link>
-
-        {role === "manager" ? (
-          <Link
-            href="/members"
-            className="border border-[#D6CFC0] bg-[#FAF7F0] p-4 transition-colors hover:border-[#1A1A1A]"
-          >
-            <div className="font-serif text-base font-bold text-[#1A1A1A]">
-              Members &amp; WhatsApp Invites
-            </div>
-            <p className="mt-1 text-xs text-[#6B6B6B]">
-              Add roommates, send 48h invite links, or deactivate members.
-            </p>
-          </Link>
-        ) : (
-          <Link
-            href="/history"
-            className="border border-[#D6CFC0] bg-[#FAF7F0] p-4 transition-colors hover:border-[#1A1A1A]"
-          >
-            <div className="font-serif text-base font-bold text-[#1A1A1A]">
-              Audit History
-            </div>
-            <p className="mt-1 text-xs text-[#6B6B6B]">
-              Review every meal edit and invite change with reasons.
-            </p>
-          </Link>
-        )}
       </section>
     </div>
   );

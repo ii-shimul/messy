@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { db } from "@/db";
 import {
   messMembers,
@@ -82,10 +83,14 @@ async function fetchActiveUserFromSession(): Promise<AuthUser | null> {
 }
 
 /** Per-request cached session lookup for Server Components inside `<Suspense>`. */
-export const getOptionalUser = cache(fetchActiveUserFromSession);
+export const getOptionalUser = cache(async (): Promise<AuthUser | null> => {
+  await connection();
+  return fetchActiveUserFromSession();
+});
 
 const getCachedMessContext = cache(
   async (): Promise<CachedContextResolution> => {
+    await connection();
     const { session, activeMessId } = await readAuthCookies();
     if (!session) {
       return { status: "unauthenticated" };

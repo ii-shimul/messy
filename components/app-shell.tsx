@@ -7,12 +7,10 @@ import { BottomNav } from "./bottom-nav";
 
 export function AppShell({
   context,
-  today,
   unreadCount = 0,
   children,
 }: {
   context: MessContext;
-  today: string;
   unreadCount?: number;
   children: ReactNode;
 }) {
@@ -32,7 +30,7 @@ export function AppShell({
               </span>
             </div>
             <p className="mt-1 font-mono text-xs text-[#6B6B6B] tabular-nums">
-              {user.name} · {formatBdPhoneLocal(user.phone)} · {today} (Asia/Dhaka)
+              {user.name} · {formatBdPhoneLocal(user.phone)}
             </p>
           </div>
 

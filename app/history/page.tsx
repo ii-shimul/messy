@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { markNotificationsReadAction } from "@/app/actions/meals";
@@ -10,7 +9,6 @@ import { auditLogs, notifications, users } from "@/db/schema";
 import { requireMessContext } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
 import { formatPaisa } from "@/lib/money";
-import { getDhakaToday } from "@/lib/time";
 
 function formatDhakaTimestamp(date: Date): string {
   return date.toLocaleString("en-US", {
@@ -175,7 +173,6 @@ async function fetchUserNotifications(messId: string, userId: string) {
 
 async function HistoryContent() {
   const context = await requireMessContext();
-  const today = getDhakaToday();
   const [{ unreadCount, alerts }, logRows] = await Promise.all([
     fetchUserNotifications(context.mess.id, context.user.id),
     fetchMessAuditLogs(context.mess.id),
@@ -183,23 +180,15 @@ async function HistoryContent() {
   const isManager = context.membership.role === "manager";
 
   return (
-    <AppShell context={context} today={today} unreadCount={unreadCount}>
+    <AppShell context={context} unreadCount={unreadCount}>
       <div className="space-y-5">
         {isManager ? (
           <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-                Manager Controls &amp; Push Alerts
-              </h2>
-              <Link
-                href="/members"
-                className="border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
-              >
-                Manage Members
-              </Link>
-            </div>
+            <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
+              Push Alerts
+            </h2>
             <p className="mt-1 text-xs text-[#6B6B6B]">
-              Receive push alerts whenever a member edits a meal or switch.
+              Get notified when a member changes a meal.
             </p>
             <div className="mt-3">
               <PushToggle />
@@ -257,11 +246,8 @@ async function HistoryContent() {
         <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
           <div className="border-b border-[#D6CFC0] px-4 py-3">
             <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-              Permanent Audit Log
+              Audit Log
             </h2>
-            <p className="text-xs text-[#6B6B6B]">
-              Immutable record of edits in {context.mess.name}.
-            </p>
           </div>
 
           {logRows.length === 0 ? (

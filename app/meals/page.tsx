@@ -122,7 +122,7 @@ async function MealsSheetContent({
   ]);
 
   return (
-    <AppShell context={context} today={today} unreadCount={unreadCount}>
+    <AppShell context={context} unreadCount={unreadCount}>
       <MealsSheetClient
         messId={context.mess.id}
         currentUserId={context.user.id}

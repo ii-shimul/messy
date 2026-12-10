@@ -57,19 +57,17 @@ export function MessesClient({
                     </div>
                   </div>
 
-                  <form action={switchMessAction}>
-                    <input type="hidden" name="messId" value={mess.messId} />
-                    <button
-                      type="submit"
-                      className={`cursor-pointer border px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] ${
-                        isActive
-                          ? "border-[#1A1A1A] bg-[#1A1A1A] text-[#FAF7F0]"
-                          : "border-[#1A1A1A] bg-[#FAF7F0] text-[#1A1A1A] hover:bg-[#F3EEE3]"
-                      }`}
-                    >
-                      {isActive ? "Open" : "Switch"}
-                    </button>
-                  </form>
+                  {!isActive ? (
+                    <form action={switchMessAction}>
+                      <input type="hidden" name="messId" value={mess.messId} />
+                      <button
+                        type="submit"
+                        className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] transition-colors hover:bg-[#F3EEE3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A]"
+                      >
+                        Switch
+                      </button>
+                    </form>
+                  ) : null}
                 </li>
               );
             })}
@@ -81,9 +79,6 @@ export function MessesClient({
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
           Create New Mess
         </h2>
-        <p className="mt-0.5 text-sm text-[#6B6B6B]">
-          You will become the Manager of the new mess.
-        </p>
 
         <form action={createAction} className="mt-4 space-y-3">
           <div>

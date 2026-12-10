@@ -197,15 +197,6 @@ function ShoppingListPanel({
 
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
-      <div className="border-b border-[#D6CFC0] px-4 py-3">
-        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Shared Shopping List
-        </h2>
-        <p className="text-xs text-[#6B6B6B]">
-          Tap an item to check it off while buying groceries.
-        </p>
-      </div>
-
       <AddShoppingItemForm messId={messId} isClosed={isClosed} />
 
       {toggleError ? (
@@ -518,15 +509,6 @@ function DutySchedulePanel({
 }) {
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
-      <div className="border-b border-[#D6CFC0] px-4 py-3">
-        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Bazar Duty Calendar
-        </h2>
-        <p className="text-xs text-[#6B6B6B]">
-          Assign daily grocery shoppers or swap turns if someone is away.
-        </p>
-      </div>
-
       <AssignDutyForm
         messId={messId}
         defaultDate={defaultDate}
@@ -575,9 +557,6 @@ function DutySchedulePanel({
                   <div>
                     <div className="text-sm font-bold text-[#1A1A1A]">
                       {row.assignedName}
-                    </div>
-                    <div className="font-mono text-[11px] text-[#6B6B6B] tabular-nums">
-                      {row.date}
                     </div>
                   </div>
                 </div>
@@ -824,15 +803,6 @@ function ExpenseLogPanel({
 }) {
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
-      <div className="border-b border-[#D6CFC0] px-4 py-3">
-        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Bazar Expense Log
-        </h2>
-        <p className="text-xs text-[#6B6B6B]">
-          Own-pocket purchases automatically credit the shopper&apos;s deposit.
-        </p>
-      </div>
-
       <AddExpenseForm
         messId={messId}
         currentUserId={currentUserId}
@@ -950,25 +920,16 @@ export function BazarClient({
   return (
     <div className="space-y-4">
       <section className="flex flex-wrap items-center justify-between gap-3 border border-[#1A1A1A] bg-[#FAF7F0] px-4 py-3">
-        <div>
-          <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-            Bazar · {monthLabel}
-          </h2>
-          <p className="mt-0.5 text-xs text-[#6B6B6B]">
-            Shopping list, bazar duty turns, and daily grocery expenses.
-          </p>
-        </div>
+        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
+          Bazar · {monthLabel}
+        </h2>
 
         <div className="flex items-center gap-2">
-          <span
-            className={`border px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase ${
-              isClosed
-                ? "border-[#C23A2A] bg-[#F9ECEA] text-[#C23A2A]"
-                : "border-[#2B6A45] bg-[#EAF3ED] text-[#2B6A45]"
-            }`}
-          >
-            {monthStatus}
-          </span>
+          {isClosed ? (
+            <span className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
+              CLOSED
+            </span>
+          ) : null}
           <Link
             href={`/bazar?month=${prevMonth}&tab=${activeTab}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"

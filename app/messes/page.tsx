@@ -29,9 +29,6 @@ export default function MessesPage() {
             <h1 className="font-serif text-xl font-bold text-[#1A1A1A]">
               Messes
             </h1>
-            <p className="text-xs text-[#6B6B6B]">
-              Switch active mess or create a new one
-            </p>
           </div>
 
           <div className="flex items-center gap-2">

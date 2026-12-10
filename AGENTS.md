@@ -42,7 +42,7 @@ Multi-tenant SaaS mobile-first web app (PWA) for Bangladesh shared messes. Roadm
 
 ## Next.js 16 & React 19 Performance Conventions
 
-- `cacheComponents: true` and `partialPrefetching: true` are enabled in `next.config.ts`. Keep `cookies()`, `headers()`, `searchParams`, and DB queries inside `<Suspense>` boundaries.
+- `cacheComponents: true` and `partialPrefetching: true` are enabled in `next.config.ts`. Keep `cookies()`, `headers()`, `searchParams`, and DB queries inside `<Suspense>` boundaries. Because `cookies()` resolves during runtime prerendering, Server Components calling `Date.now()` / `new Date()` (including session verification) must run after `await connection()` (handled automatically inside `getOptionalUser()` / `requireMessContext()`).
 - Cache mess-scoped reads with `"use cache"`, `cacheLife("messData")`, and tags from `lib/cache-tags.ts`. Invalidate immediately in Server Actions with `updateTag(...)` (read-your-own-writes) and in Route Handlers with `revalidateTag(tag, { expire: 0 })`.
 - Never call `Date.now()` or `new Date()` directly inside React render bodies (`react-hooks/purity` ESLint rule); compute timestamps inside async helpers outside JSX/render paths.
 - Keep Client Components small: use `useOptimistic` + `useTransition` for frequent switches, isolate interactive form state into dedicated child components so typing does not re-render parent tables, hoist static constants/SVGs outside render, and use `.cv-auto` (`content-visibility: auto`) on long activity/audit lists.

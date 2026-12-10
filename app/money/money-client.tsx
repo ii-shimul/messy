@@ -76,14 +76,13 @@ function SettlementPanel({
   return (
     <section className="space-y-4">
       <div className="border border-[#1A1A1A] bg-[#FAF7F0]">
-        <div className="border-b border-[#D6CFC0] px-4 py-3">
-          <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-            Live Monthly Settlement
-          </h2>
-          <p className="mt-0.5 text-xs text-[#6B6B6B]">
-            Formula: Meal Bal = Deposits − Meal Cost · Net Payable = Bills − Meal
-            Bal (+ Pay / − Refund).
-          </p>
+        <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-2.5">
+          <span className="font-serif text-base font-bold text-[#1A1A1A]">
+            Member Balances
+          </span>
+          <span className="font-mono text-[11px] font-bold text-[#6B6B6B]">
+            + Pay · − Refund
+          </span>
         </div>
 
         {settlement.rows.length === 0 ? (
@@ -460,16 +459,6 @@ function DepositsPanel({
 }) {
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
-      <div className="border-b border-[#D6CFC0] px-4 py-3">
-        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Mess Fund Deposits
-        </h2>
-        <p className="text-xs text-[#6B6B6B]">
-          Log cash handed into the mess fund. Own-pocket bazar logs add
-          automatically to member deposits.
-        </p>
-      </div>
-
       <AddDepositForm
         messId={messId}
         currentUserId={currentUserId}
@@ -725,15 +714,6 @@ function OptionalBillsPanel({
 }) {
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
-      <div className="border-b border-[#D6CFC0] px-4 py-3">
-        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Optional Shared Bills
-        </h2>
-        <p className="text-xs text-[#6B6B6B]">
-          Add Rent, Wi-Fi, Gas, Maid, or Electricity and uncheck anyone excluded.
-        </p>
-      </div>
-
       <AddBillForm
         messId={messId}
         month={month}
@@ -840,25 +820,16 @@ export function MoneyClient({
   return (
     <div className="space-y-4">
       <section className="flex flex-wrap items-center justify-between gap-3 border border-[#1A1A1A] bg-[#FAF7F0] px-4 py-3">
-        <div>
-          <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-            Money · {monthLabel}
-          </h2>
-          <p className="mt-0.5 text-xs text-[#6B6B6B]">
-            Deposits, optional bills, and live 2-decimal meal-rate settlement.
-          </p>
-        </div>
+        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
+          Money · {monthLabel}
+        </h2>
 
         <div className="flex items-center gap-2">
-          <span
-            className={`border px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase ${
-              isClosed
-                ? "border-[#C23A2A] bg-[#F9ECEA] text-[#C23A2A]"
-                : "border-[#2B6A45] bg-[#EAF3ED] text-[#2B6A45]"
-            }`}
-          >
-            {monthStatus}
-          </span>
+          {isClosed ? (
+            <span className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
+              CLOSED
+            </span>
+          ) : null}
           <Link
             href={`/money?month=${prevMonth}&tab=${activeTab}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
