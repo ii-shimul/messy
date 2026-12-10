@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useOnlineStatus } from "@/components/pwa-runtime";
 import {
   createMemberInviteAction,
   reissueInviteAction,
@@ -32,6 +33,7 @@ export function MembersClient({
   origin: string;
   members: MemberSummary[];
 }) {
+  const isOnline = useOnlineStatus();
   const [state, createAction, creating] = useActionState<
     CreateInviteState,
     FormData
@@ -118,10 +120,14 @@ export function MembersClient({
 
           <button
             type="submit"
-            disabled={creating}
+            disabled={creating || !isOnline}
             className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] transition-colors hover:border-[#1A1A1A] hover:bg-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-60 sm:w-auto"
           >
-            {creating ? "Creating invite..." : "Create Invite"}
+            {!isOnline
+              ? "Offline"
+              : creating
+                ? "Creating invite..."
+                : "Create Invite"}
           </button>
         </form>
 
@@ -224,7 +230,8 @@ export function MembersClient({
                     />
                     <button
                       type="submit"
-                      className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
+                      disabled={!isOnline}
+                      className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3] disabled:opacity-50"
                     >
                       New Invite
                     </button>
@@ -249,7 +256,8 @@ export function MembersClient({
                     />
                     <button
                       type="submit"
-                      className={`cursor-pointer border px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase ${
+                      disabled={!isOnline}
+                      className={`cursor-pointer border px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase disabled:opacity-50 ${
                         member.status === "inactive"
                           ? "border-[#2B6A45] bg-[#EAF3ED] text-[#2B6A45] hover:bg-[#2B6A45] hover:text-[#FAF7F0]"
                           : "border-[#C23A2A] bg-[#F9ECEA] text-[#C23A2A] hover:bg-[#C23A2A] hover:text-[#FAF7F0]"

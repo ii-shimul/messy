@@ -19,7 +19,8 @@ import {
   type BazarActionState,
 } from "@/app/actions/bazar";
 import type { UserRole } from "@/db/schema";
-import { formatPaisa } from "@/lib/money";
+import { formatPaisa, parseBdtToPaisa } from "@/lib/money";
+import { enqueueOfflineOp } from "@/lib/offline-db";
 
 export type BazarTab = "shopping" | "schedule" | "expenses";
 
@@ -71,15 +72,43 @@ const EXPENSE_PRESETS = [
 
 function AddShoppingItemForm({
   messId,
+  currentUserId,
   isClosed,
+  onOfflineAdded,
 }: {
   messId: string;
+  currentUserId: string;
   isClosed: boolean;
+  onOfflineAdded: (item: { id: string; itemName: string; quantity: string | null }) => void;
 }) {
   const [itemName, setItemName] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   const [state, formAction, pending] = useActionState<BazarActionState, FormData>(
     async (prev, fd) => {
+      setOfflineMsg(null);
+      const nameVal = String(fd.get("itemName") ?? "").trim();
+      const qtyVal = String(fd.get("quantity") ?? "").trim() || null;
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        if (nameVal.length < 2) {
+          return { error: "Item name must be at least 2 characters." };
+        }
+        const itemId = crypto.randomUUID();
+        await enqueueOfflineOp(currentUserId, {
+          type: "shopping_add",
+          messId,
+          itemId,
+          itemName: nameVal,
+          quantity: qtyVal ?? undefined,
+        });
+        onOfflineAdded({ id: itemId, itemName: nameVal, quantity: qtyVal });
+        setItemName("");
+        setQuantity("");
+        setOfflineMsg("Added offline. Will sync when back online.");
+        return { ok: true };
+      }
+
       const res = await addShoppingItemAction(prev, fd);
       if (res?.ok) {
         setItemName("");
@@ -151,23 +180,44 @@ function AddShoppingItemForm({
           {state.error}
         </p>
       ) : null}
+      {offlineMsg ? (
+        <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
+          {offlineMsg}
+        </p>
+      ) : null}
     </form>
   );
 }
 
 function ShoppingListPanel({
   messId,
+  currentUserId,
   isClosed,
   items,
 }: {
   messId: string;
+  currentUserId: string;
   isClosed: boolean;
   items: ShoppingItemRow[];
 }) {
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [offlineAdded, setOfflineAdded] = useState<ShoppingItemRow[]>([]);
+  const [offlineBoughtMap, setOfflineBoughtMap] = useState<
+    Record<string, boolean>
+  >({});
   const [isPending, startTransition] = useTransition();
+
+  const mergedItems = [
+    ...offlineAdded.filter((oa) => !items.some((i) => i.id === oa.id)),
+    ...items,
+  ].map((item) =>
+    item.id in offlineBoughtMap
+      ? { ...item, isBought: offlineBoughtMap[item.id] }
+      : item
+  );
+
   const [optimisticItems, applyOptimisticToggle] = useOptimistic(
-    items,
+    mergedItems,
     (prev, update: { id: string; nextBought: boolean }) =>
       prev.map((item) =>
         item.id === update.id ? { ...item, isBought: update.nextBought } : item
@@ -185,6 +235,21 @@ function ShoppingListPanel({
 
     startTransition(async () => {
       applyOptimisticToggle({ id: item.id, nextBought });
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        try {
+          await enqueueOfflineOp(currentUserId, {
+            type: "shopping_toggle",
+            messId,
+            itemId: item.id,
+            nextBought,
+          });
+          setOfflineBoughtMap((prev) => ({ ...prev, [item.id]: nextBought }));
+        } catch {
+          setToggleError("Could not save offline change.");
+        }
+        return;
+      }
+
       try {
         await toggleShoppingItemAction(fd);
       } catch (err) {
@@ -197,7 +262,23 @@ function ShoppingListPanel({
 
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
-      <AddShoppingItemForm messId={messId} isClosed={isClosed} />
+      <AddShoppingItemForm
+        messId={messId}
+        currentUserId={currentUserId}
+        isClosed={isClosed}
+        onOfflineAdded={(item) =>
+          setOfflineAdded((prev) => [
+            {
+              id: item.id,
+              itemName: item.itemName,
+              quantity: item.quantity,
+              isBought: false,
+              addedByName: "You (offline)",
+            },
+            ...prev,
+          ])
+        }
+      />
 
       {toggleError ? (
         <p
@@ -613,8 +694,35 @@ function AddExpenseForm({
     "mess_fund"
   );
   const [notes, setNotes] = useState("");
+  const [offlineSaved, setOfflineSaved] = useState(false);
   const [state, formAction, pending] = useActionState<BazarActionState, FormData>(
     async (prev, fd) => {
+      setOfflineSaved(false);
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const rawAmount = String(fd.get("amount") ?? "");
+        const parsedPaisa = parseBdtToPaisa(rawAmount);
+        if (parsedPaisa === null || parsedPaisa < 1) {
+          return {
+            error: "Enter a valid BDT amount greater than 0 (max 2 decimals).",
+          };
+        }
+        await enqueueOfflineOp(currentUserId, {
+          type: "bazar_expense_add",
+          messId,
+          expenseId: crypto.randomUUID(),
+          date: String(fd.get("date") ?? defaultDate),
+          amount: rawAmount,
+          paidByUserId: String(fd.get("paidByUserId") ?? currentUserId),
+          paidFrom:
+            fd.get("paidFrom") === "personal" ? "personal" : "mess_fund",
+          notes: String(fd.get("notes") ?? "").trim() || undefined,
+        });
+        setAmount("");
+        setNotes("");
+        setOfflineSaved(true);
+        return { ok: true };
+      }
+
       const res = await addBazarExpenseAction(prev, fd);
       if (res?.ok) {
         setAmount("");
@@ -769,7 +877,9 @@ function AddExpenseForm({
       ) : null}
       {state?.ok ? (
         <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
-          Expense logged and settlement updated.
+          {offlineSaved
+            ? "Saved offline. Will sync when back online."
+            : "Expense logged and settlement updated."}
         </p>
       ) : null}
 
@@ -1008,6 +1118,7 @@ export function BazarClient({
       {activeTab === "shopping" ? (
         <ShoppingListPanel
           messId={messId}
+          currentUserId={currentUserId}
           isClosed={isClosed}
           items={shoppingItems}
         />

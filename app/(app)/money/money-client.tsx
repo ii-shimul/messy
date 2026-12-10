@@ -11,6 +11,7 @@ import {
 } from "@/app/actions/money";
 import type { UserRole } from "@/db/schema";
 import { formatPaisa, parseBdtToPaisa } from "@/lib/money";
+import { enqueueOfflineOp } from "@/lib/offline-db";
 import type { MonthlySettlementSummary } from "@/lib/settlement";
 
 export type MoneyTab = "settlement" | "deposits" | "bills";
@@ -303,8 +304,33 @@ function AddDepositForm({
 }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [offlineSaved, setOfflineSaved] = useState(false);
   const [state, formAction, pending] = useActionState<MoneyActionState, FormData>(
     async (prev, fd) => {
+      setOfflineSaved(false);
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const rawAmount = String(fd.get("amount") ?? "");
+        const parsedPaisa = parseBdtToPaisa(rawAmount);
+        if (parsedPaisa === null || parsedPaisa < 1) {
+          return {
+            error: "Enter a valid BDT amount greater than 0 (max 2 decimals).",
+          };
+        }
+        await enqueueOfflineOp(currentUserId, {
+          type: "deposit_add",
+          messId,
+          depositId: crypto.randomUUID(),
+          userId: String(fd.get("userId") ?? currentUserId),
+          amount: rawAmount,
+          date: String(fd.get("date") ?? defaultDate),
+          note: String(fd.get("note") ?? "").trim() || undefined,
+        });
+        setAmount("");
+        setNote("");
+        setOfflineSaved(true);
+        return { ok: true };
+      }
+
       const res = await addDepositAction(prev, fd);
       if (res?.ok) {
         setAmount("");
@@ -425,7 +451,9 @@ function AddDepositForm({
       ) : null}
       {state?.ok ? (
         <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
-          Cash deposit recorded.
+          {offlineSaved
+            ? "Saved offline. Will sync when back online."
+            : "Cash deposit recorded."}
         </p>
       ) : null}
 

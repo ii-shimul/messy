@@ -4,6 +4,15 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "messy",
   description: "Multi-tenant Bangladesh mess meal, bazar, and expense register",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "messy",
+  },
+  icons: {
+    icon: "/icon-192.png",
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

@@ -14,6 +14,7 @@ import {
 } from "@/app/actions/meals";
 import type { UserRole } from "@/db/schema";
 import { formatPaisa } from "@/lib/money";
+import { enqueueOfflineOp } from "@/lib/offline-db";
 
 export type DashboardAlert = {
   id: string;
@@ -51,8 +52,33 @@ function GuestMealEditor({
   const [editorOpen, setEditorOpen] = useState(false);
   const [mealType, setMealType] = useState<"lunch" | "dinner">("lunch");
   const [countValue, setCountValue] = useState<string>("2");
+  const [offlineSaved, setOfflineSaved] = useState(false);
   const [state, editAction, saving] = useActionState<MealActionState, FormData>(
-    upsertMealCountAction,
+    async (prev, fd) => {
+      setOfflineSaved(false);
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const date = String(fd.get("date") ?? today);
+        const targetMeal =
+          fd.get("mealType") === "dinner" ? "dinner" : "lunch";
+        const count = Math.max(0, Math.min(20, Number(fd.get("count")) || 0));
+        const reason = String(fd.get("reason") ?? "").trim();
+        if (reason.length < 2) {
+          return { error: "Please add a short reason (at least 2 characters)." };
+        }
+        await enqueueOfflineOp(userId, {
+          type: "meal_upsert",
+          messId,
+          targetUserId: userId,
+          date,
+          mealType: targetMeal,
+          count,
+          reason,
+        });
+        setOfflineSaved(true);
+        return { ok: true };
+      }
+      return upsertMealCountAction(prev, fd);
+    },
     null
   );
 
@@ -183,7 +209,9 @@ function GuestMealEditor({
 
           {state?.ok ? (
             <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
-              Meal count saved and logged.
+              {offlineSaved
+                ? "Saved offline. Will sync when back online."
+                : "Meal count saved and logged."}
             </p>
           ) : null}
 
@@ -242,17 +270,32 @@ export function DashboardClient({
   myNetPayablePaisa: number;
 }) {
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [offlineDelta, setOfflineDelta] = useState<{
+    lunch?: number;
+    dinner?: number;
+  }>({});
   const [isToggling, startTransition] = useTransition();
+
+  const effectiveMyLunch = offlineDelta.lunch ?? myLunchCount;
+  const effectiveMyDinner = offlineDelta.dinner ?? myDinnerCount;
+  const effectiveCookLunch = Math.max(
+    0,
+    cookLunchTotal + (effectiveMyLunch - myLunchCount)
+  );
+  const effectiveCookDinner = Math.max(
+    0,
+    cookDinnerTotal + (effectiveMyDinner - myDinnerCount)
+  );
 
   const [optimisticMeals, applyOptimisticToggle] = useOptimistic<
     MealCountSnapshot,
     { mealType: "lunch" | "dinner"; nextBool: boolean }
   >(
     {
-      myLunchCount,
-      myDinnerCount,
-      cookLunchTotal,
-      cookDinnerTotal,
+      myLunchCount: effectiveMyLunch,
+      myDinnerCount: effectiveMyDinner,
+      cookLunchTotal: effectiveCookLunch,
+      cookDinnerTotal: effectiveCookDinner,
     },
     (prev, update) => {
       if (update.mealType === "lunch") {
@@ -303,8 +346,29 @@ export function DashboardClient({
 
     startTransition(async () => {
       applyOptimisticToggle({ mealType, nextBool });
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        try {
+          const nextCount = nextBool ? Math.max(currentCount, 1) : 0;
+          await enqueueOfflineOp(userId, {
+            type: "meal_toggle",
+            messId,
+            date: today,
+            mealType,
+            nextValue: nextBool,
+          });
+          setOfflineDelta((prev) => ({
+            ...prev,
+            [mealType]: nextCount,
+          }));
+        } catch {
+          setToggleError("Could not save offline change.");
+        }
+        return;
+      }
+
       try {
         await toggleDailySwitchAction(formData);
+        setOfflineDelta({});
       } catch (err) {
         setToggleError(
           err instanceof Error

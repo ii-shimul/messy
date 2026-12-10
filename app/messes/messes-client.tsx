@@ -6,6 +6,7 @@ import {
   switchMessAction,
   type CreateMessState,
 } from "@/app/actions/messes";
+import { useOnlineStatus } from "@/components/pwa-runtime";
 import type { MessMembershipSummary } from "@/lib/auth";
 
 export function MessesClient({
@@ -15,6 +16,7 @@ export function MessesClient({
   activeMessId: string | null;
   messes: MessMembershipSummary[];
 }) {
+  const isOnline = useOnlineStatus();
   const [state, createAction, creating] = useActionState<
     CreateMessState,
     FormData
@@ -62,7 +64,8 @@ export function MessesClient({
                       <input type="hidden" name="messId" value={mess.messId} />
                       <button
                         type="submit"
-                        className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] transition-colors hover:bg-[#F3EEE3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A]"
+                        disabled={!isOnline}
+                        className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] transition-colors hover:bg-[#F3EEE3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-50"
                       >
                         Switch
                       </button>
@@ -110,10 +113,10 @@ export function MessesClient({
 
           <button
             type="submit"
-            disabled={creating}
+            disabled={creating || !isOnline}
             className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] transition-colors hover:border-[#1A1A1A] hover:bg-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-60 sm:w-auto"
           >
-            {creating ? "Creating..." : "Create Mess"}
+            {!isOnline ? "Offline" : creating ? "Creating..." : "Create Mess"}
           </button>
         </form>
       </section>

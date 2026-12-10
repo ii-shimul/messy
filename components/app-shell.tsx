@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { logoutAction } from "@/app/actions/auth";
 import { requireMessContext } from "@/lib/auth";
 import { formatBdPhoneLocal } from "@/lib/phone";
 import { getUnreadNotificationCount } from "@/lib/queries";
 import { BottomNav } from "./bottom-nav";
+import { LogoutButton } from "./logout-button";
+import { PwaRuntime } from "./pwa-runtime";
 
 export async function AppHeader() {
   const { user, mess, membership, messes } = await requireMessContext();
@@ -42,14 +43,7 @@ export async function AppHeader() {
             </Link>
           ) : null}
 
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              className="cursor-pointer border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#6B6B6B] transition-colors hover:border-[#1A1A1A] hover:text-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A]"
-            >
-              Log out
-            </button>
-          </form>
+          <LogoutButton />
         </div>
       </div>
     </header>
@@ -63,4 +57,9 @@ export async function BottomNavWithAlerts() {
     context.user.id
   );
   return <BottomNav unreadCount={unreadCount} />;
+}
+
+export async function PwaRuntimeSlot() {
+  const context = await requireMessContext();
+  return <PwaRuntime userId={context.user.id} messId={context.mess.id} />;
 }

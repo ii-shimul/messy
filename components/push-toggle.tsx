@@ -37,7 +37,10 @@ export function PushToggle() {
       }
 
       try {
-        const reg = await navigator.serviceWorker.register("/sw-push.js");
+        const reg = await navigator.serviceWorker.register("/sw.js", {
+          scope: "/",
+          updateViaCache: "none",
+        });
         const existing = await reg.pushManager.getSubscription();
         if (active) {
           setStatus(existing ? "subscribed" : "unsubscribed");
@@ -63,7 +66,10 @@ export function PushToggle() {
         return;
       }
 
-      const reg = await navigator.serviceWorker.register("/sw-push.js");
+      const reg = await navigator.serviceWorker.register("/sw.js", {
+        scope: "/",
+        updateViaCache: "none",
+      });
       await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -92,7 +98,7 @@ export function PushToggle() {
     setStatus("busy");
     setMessage(null);
     try {
-      const reg = await navigator.serviceWorker.getRegistration("/sw-push.js");
+      const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
         await fetch("/api/push/subscribe", {

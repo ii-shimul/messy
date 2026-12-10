@@ -6,6 +6,7 @@ import {
   type TransferManagerState,
 } from "@/app/actions/members";
 import { closeMonthAction, type MonthActionState } from "@/app/actions/months";
+import { useOnlineStatus } from "@/components/pwa-runtime";
 
 export type ClosedMonthSummary = {
   month: string;
@@ -60,9 +61,11 @@ function matchesAuditFilter(targetTable: string, filter: AuditFilter): boolean {
 function CloseMonthForm({
   messId,
   currentMonth,
+  isOnline,
 }: {
   messId: string;
   currentMonth: string;
+  isOnline: boolean;
 }) {
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
@@ -159,10 +162,14 @@ function CloseMonthForm({
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || !isOnline}
         className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50 sm:w-auto"
       >
-        {pending ? "Closing..." : "Confirm Close Month"}
+        {!isOnline
+          ? "Connect to Close Month"
+          : pending
+            ? "Closing..."
+            : "Confirm Close Month"}
       </button>
     </form>
   );
@@ -171,9 +178,11 @@ function CloseMonthForm({
 function TransferManagerForm({
   messId,
   candidates,
+  isOnline,
 }: {
   messId: string;
   candidates: TransferCandidate[];
+  isOnline: boolean;
 }) {
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
@@ -282,10 +291,14 @@ function TransferManagerForm({
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || !isOnline}
         className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50 sm:w-auto"
       >
-        {pending ? "Transferring..." : "Transfer Role"}
+        {!isOnline
+          ? "Connect to Transfer Role"
+          : pending
+            ? "Transferring..."
+            : "Transfer Role"}
       </button>
     </form>
   );
@@ -302,6 +315,7 @@ export function ManagerGovernancePanel({
   closedMonths: ClosedMonthSummary[];
   candidates: TransferCandidate[];
 }) {
+  const isOnline = useOnlineStatus();
   const [openPanel, setOpenPanel] = useState<"close" | "transfer" | null>(null);
 
   return (
@@ -356,11 +370,19 @@ export function ManagerGovernancePanel({
       ) : null}
 
       {openPanel === "close" ? (
-        <CloseMonthForm messId={messId} currentMonth={currentMonth} />
+        <CloseMonthForm
+          messId={messId}
+          currentMonth={currentMonth}
+          isOnline={isOnline}
+        />
       ) : null}
 
       {openPanel === "transfer" ? (
-        <TransferManagerForm messId={messId} candidates={candidates} />
+        <TransferManagerForm
+          messId={messId}
+          candidates={candidates}
+          isOnline={isOnline}
+        />
       ) : null}
     </section>
   );

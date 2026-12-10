@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import type { ReactNode } from "react";
-import { AppHeader, BottomNavWithAlerts } from "@/components/app-shell";
+import {
+  AppHeader,
+  BottomNavWithAlerts,
+  PwaRuntimeSlot,
+} from "@/components/app-shell";
 import { BottomNav } from "@/components/bottom-nav";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -12,6 +16,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         }
       >
         <AppHeader />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <PwaRuntimeSlot />
       </Suspense>
 
       <main className="mx-auto w-full max-w-2xl px-4 py-5 pb-24">

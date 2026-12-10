@@ -59,4 +59,5 @@ Multi-tenant SaaS mobile-first web app (PWA) for Bangladesh shared messes. Roadm
 - `zod@4`: validation error array is `.issues` (not `.errors`).
 - Fonts use system Georgia / sans / monospace stacks in `app/globals.css` (do not use `next/font/google` for offline build reliability).
 - `/api/cron/daily-meals` supports `GET` and `POST` authenticated via `Authorization: Bearer $CRON_SECRET`.
+- PWA shell & Web Push are unified in `public/sw.js` (never caches `/api/*`, `/login`, `/signup`, `/invite/*`); offline mutations queue per `(userId, messId)` in Dexie (`lib/offline-db.ts`) and replay idempotently via `POST /api/sync` with LWW field timestamps + `offline_created_at`.
 - Never log, print, or commit secrets from `.env.local`.
