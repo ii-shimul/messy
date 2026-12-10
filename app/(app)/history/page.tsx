@@ -1,13 +1,24 @@
 import { Suspense } from "react";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { markNotificationsReadAction } from "@/app/actions/meals";
 import { PushToggle } from "@/components/push-toggle";
 import { db } from "@/db";
-import { auditLogs, notifications, users } from "@/db/schema";
+import {
+  auditLogs,
+  messMembers,
+  months,
+  notifications,
+  users,
+} from "@/db/schema";
 import { requireMessContext } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
 import { formatPaisa } from "@/lib/money";
+import { getCachedDhakaToday } from "@/lib/queries";
+import {
+  AuditLogFeed,
+  ManagerGovernancePanel,
+} from "./history-controls-client";
 
 function formatDhakaTimestamp(date: Date): string {
   return date.toLocaleString("en-US", {
@@ -101,6 +112,45 @@ function summarizeAuditPayload(
     return `shopping: ${item}${bought}`;
   }
 
+  if (targetTable === "months") {
+    const month = typeof data.month === "string" ? data.month : "";
+    const archived =
+      typeof data.archivedShoppingCount === "number"
+        ? ` (archived ${data.archivedShoppingCount} bought)`
+        : "";
+    return `closed ${month}${archived}`;
+  }
+
+  if (targetTable === "mess_members") {
+    if (typeof data.newManager === "string") {
+      return `manager → ${data.newManager}`;
+    }
+    if (data.inviteReissued) {
+      return "re-issued invite";
+    }
+    if (data.accountActivated || data.status === "active") {
+      const name = typeof data.name === "string" ? ` (${data.name})` : "";
+      return `active member${name}`;
+    }
+    if (typeof data.name === "string" && data.status === "pending") {
+      return `invited ${data.name}`;
+    }
+    if (typeof data.status === "string") {
+      return `member → ${data.status}`;
+    }
+    return "members";
+  }
+
+  if (targetTable === "messes") {
+    const messName =
+      typeof data.messName === "string"
+        ? data.messName
+        : typeof data.name === "string"
+          ? data.name
+          : "mess";
+    return `created mess ${messName}`;
+  }
+
   return targetTable;
 }
 
@@ -124,12 +174,13 @@ async function fetchMessAuditLogs(messId: string) {
     .innerJoin(users, eq(auditLogs.actorUserId, users.id))
     .where(eq(auditLogs.messId, messId))
     .orderBy(desc(auditLogs.createdAt))
-    .limit(40);
+    .limit(60);
 
   return logRows.map((log) => ({
     id: log.id,
     actorName: log.actorName,
     action: log.action,
+    targetTable: log.targetTable,
     reason: log.reason,
     summary: summarizeAuditPayload(log.targetTable, log.oldData, log.newData),
     createdAtLabel: formatDhakaTimestamp(log.createdAt),
@@ -170,35 +221,90 @@ async function fetchUserNotifications(messId: string, userId: string) {
   };
 }
 
+async function fetchGovernanceData(messId: string) {
+  "use cache";
+  cacheLife("messData");
+  cacheTag(messTags.meals(messId), messTags.members(messId));
+
+  const [closedRows, candidateRows] = await Promise.all([
+    db
+      .select({
+        month: months.month,
+        closedByName: users.name,
+      })
+      .from(months)
+      .leftJoin(users, eq(months.closedBy, users.id))
+      .where(and(eq(months.messId, messId), eq(months.status, "closed")))
+      .orderBy(desc(months.month))
+      .limit(12),
+    db
+      .select({
+        userId: users.id,
+        name: users.name,
+      })
+      .from(messMembers)
+      .innerJoin(users, eq(messMembers.userId, users.id))
+      .where(
+        and(
+          eq(messMembers.messId, messId),
+          eq(messMembers.status, "active"),
+          eq(messMembers.role, "member")
+        )
+      )
+      .orderBy(asc(messMembers.createdAt)),
+  ]);
+
+  return {
+    closedMonths: closedRows,
+    transferCandidates: candidateRows,
+  };
+}
+
 async function HistoryContent() {
-  const context = await requireMessContext();
-  const [{ unreadCount, alerts }, logRows] = await Promise.all([
-    fetchUserNotifications(context.mess.id, context.user.id),
-    fetchMessAuditLogs(context.mess.id),
+  const [context, today] = await Promise.all([
+    requireMessContext(),
+    getCachedDhakaToday(),
   ]);
   const isManager = context.membership.role === "manager";
+
+  const [{ unreadCount, alerts }, logRows, governance] = await Promise.all([
+    fetchUserNotifications(context.mess.id, context.user.id),
+    fetchMessAuditLogs(context.mess.id),
+    isManager
+      ? fetchGovernanceData(context.mess.id)
+      : Promise.resolve({ closedMonths: [], transferCandidates: [] }),
+  ]);
 
   return (
     <div className="space-y-5">
       {isManager ? (
-        <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-4">
-          <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-            Push Alerts
-          </h2>
-          <p className="mt-1 text-xs text-[#6B6B6B]">
-            Get notified when a member changes a meal.
-          </p>
-          <div className="mt-3">
-            <PushToggle />
-          </div>
-        </section>
+        <>
+          <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-4">
+            <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
+              Push Alerts
+            </h2>
+            <p className="mt-1 text-xs text-[#6B6B6B]">
+              Get notified when a member changes a meal.
+            </p>
+            <div className="mt-3">
+              <PushToggle />
+            </div>
+          </section>
+
+          <ManagerGovernancePanel
+            messId={context.mess.id}
+            currentMonth={today.slice(0, 7)}
+            closedMonths={governance.closedMonths}
+            candidates={governance.transferCandidates}
+          />
+        </>
       ) : null}
 
       {isManager || alerts.length > 0 ? (
         <section className="border border-[#D6CFC0] bg-[#FAF7F0]">
           <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-3">
             <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
-              Meal Edit Notifications ({unreadCount} unread)
+              Notifications ({unreadCount} unread)
             </h2>
             {unreadCount > 0 ? (
               <form action={markNotificationsReadAction}>
@@ -241,47 +347,7 @@ async function HistoryContent() {
         </section>
       ) : null}
 
-      <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
-        <div className="border-b border-[#D6CFC0] px-4 py-3">
-          <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-            Audit Log
-          </h2>
-        </div>
-
-        {logRows.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-[#6B6B6B]">
-            No audit entries recorded yet.
-          </p>
-        ) : (
-          <ul className="divide-y divide-[#D6CFC0]">
-            {logRows.map((log) => (
-              <li key={log.id} className="cv-auto px-4 py-3 text-sm">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase text-[#1A1A1A]">
-                      {log.action}
-                    </span>
-                    <span className="font-bold text-[#1A1A1A]">
-                      {log.actorName}
-                    </span>
-                    <span className="font-mono text-xs text-[#1A1A1A]">
-                      {log.summary}
-                    </span>
-                  </div>
-                  <span className="font-mono text-[11px] text-[#6B6B6B] tabular-nums">
-                    {log.createdAtLabel}
-                  </span>
-                </div>
-                {log.reason ? (
-                  <p className="mt-1 text-xs text-[#6B6B6B]">
-                    Reason: {log.reason}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <AuditLogFeed logs={logRows} />
     </div>
   );
 }

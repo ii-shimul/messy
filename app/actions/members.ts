@@ -1,15 +1,18 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
+import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { recordAuditLog } from "@/db/audit";
-import { messMembers, messes, users } from "@/db/schema";
+import { messMembers, messes, notifications, users } from "@/db/schema";
 import { requireActionMessManager } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
 import { normalizeBdPhone } from "@/lib/phone";
+import { sendPushToUsers } from "@/lib/push";
 
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
 
@@ -334,4 +337,164 @@ export async function setMemberStatusAction(formData: FormData): Promise<void> {
   updateTag(messTags.members(parsed.data.messId));
   updateTag(messTags.meals(parsed.data.messId));
   updateTag(messTags.history(parsed.data.messId));
+}
+
+export type TransferManagerState = {
+  ok?: boolean;
+  message?: string;
+  error?: string;
+} | null;
+
+const TransferManagerSchema = z.object({
+  messId: z.string().uuid("Invalid mess ID."),
+  targetUserId: z.string().uuid("Invalid member ID."),
+  password: z.string().min(1, "Enter your password to transfer Manager role."),
+  reason: z.string().trim().max(200, "Reason is too long.").optional(),
+});
+
+export async function transferManagerRoleAction(
+  _prevState: TransferManagerState,
+  formData: FormData
+): Promise<TransferManagerState> {
+  const parsed = TransferManagerSchema.safeParse({
+    messId: formData.get("messId"),
+    targetUserId: formData.get("targetUserId"),
+    password: formData.get("password"),
+    reason:
+      typeof formData.get("reason") === "string"
+        ? formData.get("reason")
+        : undefined,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+  }
+
+  const { user: currentManager, membership: managerMembership } =
+    await requireActionMessManager(parsed.data.messId);
+
+  if (parsed.data.targetUserId === currentManager.id) {
+    return { error: "You are already the Manager." };
+  }
+
+  const [managerRow] = await db
+    .select({ passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.id, currentManager.id))
+    .limit(1);
+
+  if (!managerRow?.passwordHash) {
+    return { error: "Account password is not set." };
+  }
+
+  const passwordValid = await bcrypt.compare(
+    parsed.data.password,
+    managerRow.passwordHash
+  );
+  if (!passwordValid) {
+    return { error: "Incorrect password." };
+  }
+
+  const cleanReason = parsed.data.reason?.trim() || null;
+
+  const txResult = await db.transaction(async (tx) => {
+    const [target] = await tx
+      .select({
+        memberId: messMembers.id,
+        userId: users.id,
+        name: users.name,
+      })
+      .from(messMembers)
+      .innerJoin(users, eq(messMembers.userId, users.id))
+      .where(
+        and(
+          eq(messMembers.messId, parsed.data.messId),
+          eq(messMembers.userId, parsed.data.targetUserId),
+          eq(messMembers.status, "active"),
+          eq(messMembers.role, "member")
+        )
+      )
+      .limit(1);
+
+    if (!target) {
+      return { error: "Select an active member of this mess." as const };
+    }
+
+    await tx
+      .update(messMembers)
+      .set({ role: "member" })
+      .where(
+        and(
+          eq(messMembers.id, managerMembership.id),
+          eq(messMembers.messId, parsed.data.messId)
+        )
+      );
+
+    await tx
+      .update(messMembers)
+      .set({ role: "manager" })
+      .where(
+        and(
+          eq(messMembers.id, target.memberId),
+          eq(messMembers.messId, parsed.data.messId)
+        )
+      );
+
+    const alertMessage = `${currentManager.name} transferred the Manager role to you.`;
+    await tx.insert(notifications).values({
+      messId: parsed.data.messId,
+      recipientUserId: target.userId,
+      actorUserId: currentManager.id,
+      type: "role_transfer",
+      message: alertMessage,
+    });
+
+    await recordAuditLog(tx, {
+      messId: parsed.data.messId,
+      actorUserId: currentManager.id,
+      action: "UPDATE",
+      targetTable: "mess_members",
+      targetId: target.memberId,
+      oldData: {
+        previousManager: currentManager.name,
+        targetName: target.name,
+        role: "member",
+      },
+      newData: {
+        newManager: target.name,
+        previousManager: currentManager.name,
+        role: "manager",
+      },
+      reason: cleanReason ?? "Transferred Manager role",
+    });
+
+    return {
+      ok: true as const,
+      targetUserId: target.userId,
+      targetName: target.name,
+      alertMessage,
+    };
+  });
+
+  if ("error" in txResult) {
+    return { error: txResult.error };
+  }
+
+  after(() =>
+    sendPushToUsers([txResult.targetUserId], {
+      title: "You are now Manager",
+      body: txResult.alertMessage,
+      url: "/history",
+    })
+  );
+
+  updateTag(messTags.members(parsed.data.messId));
+  updateTag(messTags.history(parsed.data.messId));
+  updateTag(messTags.alerts(parsed.data.messId, txResult.targetUserId));
+  revalidatePath("/", "layout");
+
+  return {
+    ok: true,
+    message: `Transferred Manager role to ${txResult.targetName}.`,
+  };
 }
