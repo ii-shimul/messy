@@ -81,6 +81,7 @@ export async function createMessAction(
 
   await setActiveMessCookie(createdMess.id);
   revalidatePath("/messes");
+  revalidatePath("/", "layout");
   redirect("/");
 }
 
@@ -94,5 +95,6 @@ export async function switchMessAction(formData: FormData): Promise<void> {
 
   await requireActionMessMember(parsed.data.messId);
   await setActiveMessCookie(parsed.data.messId);
+  revalidatePath("/", "layout");
   redirect("/");
 }

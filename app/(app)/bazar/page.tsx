@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { and, asc, desc, eq, gte, isNull, lte } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
-import { AppShell } from "@/components/app-shell";
 import { db } from "@/db";
 import {
   bazarExpenses,
@@ -13,8 +12,8 @@ import {
 } from "@/db/schema";
 import { requireMessContext } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
-import { getUnreadNotificationCount } from "@/lib/queries";
-import { formatDhakaDateShort, getDhakaMonth, getDhakaToday, getMonthInfo } from "@/lib/time";
+import { getCachedDhakaToday } from "@/lib/queries";
+import { formatDhakaDateShort, getMonthInfo } from "@/lib/time";
 import { BazarClient, type BazarTab } from "./bazar-client";
 
 async function fetchBazarData(messId: string, targetMonth: string) {
@@ -151,22 +150,18 @@ async function BazarContent({
     tab?: string | string[];
   }>;
 }) {
-  const [context, resolvedParams] = await Promise.all([
+  const [context, resolvedParams, today] = await Promise.all([
     requireMessContext(),
     searchParamsPromise,
+    getCachedDhakaToday(),
   ]);
   const rawMonth = Array.isArray(resolvedParams.month)
     ? resolvedParams.month[0]
     : resolvedParams.month;
 
-  const today = getDhakaToday();
-  const targetMonth = rawMonth ?? getDhakaMonth();
+  const targetMonth = rawMonth ?? today.slice(0, 7);
   const initialTab = normalizeTab(resolvedParams.tab);
-
-  const [data, unreadCount] = await Promise.all([
-    fetchBazarData(context.mess.id, targetMonth),
-    getUnreadNotificationCount(context.mess.id, context.user.id),
-  ]);
+  const data = await fetchBazarData(context.mess.id, targetMonth);
 
   const defaultDate =
     data.monthInfo.month === today.slice(0, 7)
@@ -174,28 +169,26 @@ async function BazarContent({
       : data.monthInfo.startDate;
 
   return (
-    <AppShell context={context} unreadCount={unreadCount}>
-      <BazarClient
-        messId={context.mess.id}
-        currentUserId={context.user.id}
-        role={context.membership.role}
-        today={today}
-        defaultDate={defaultDate}
-        initialTab={initialTab}
-        month={data.monthInfo.month}
-        monthLabel={data.monthInfo.label}
-        prevMonth={data.monthInfo.prevMonth}
-        nextMonth={data.monthInfo.nextMonth}
-        monthStatus={data.monthStatus}
-        activeMembers={data.activeMembers}
-        shoppingItems={data.shoppingItems}
-        scheduleRows={data.scheduleRows}
-        expenses={data.expenses}
-        totalBazarPaisa={data.totalBazarPaisa}
-        messFundPaisa={data.messFundPaisa}
-        personalPaisa={data.personalPaisa}
-      />
-    </AppShell>
+    <BazarClient
+      messId={context.mess.id}
+      currentUserId={context.user.id}
+      role={context.membership.role}
+      today={today}
+      defaultDate={defaultDate}
+      initialTab={initialTab}
+      month={data.monthInfo.month}
+      monthLabel={data.monthInfo.label}
+      prevMonth={data.monthInfo.prevMonth}
+      nextMonth={data.monthInfo.nextMonth}
+      monthStatus={data.monthStatus}
+      activeMembers={data.activeMembers}
+      shoppingItems={data.shoppingItems}
+      scheduleRows={data.scheduleRows}
+      expenses={data.expenses}
+      totalBazarPaisa={data.totalBazarPaisa}
+      messFundPaisa={data.messFundPaisa}
+      personalPaisa={data.personalPaisa}
+    />
   );
 }
 
@@ -203,12 +196,10 @@ export default function BazarPage({ searchParams }: PageProps<"/bazar">) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh bg-[#F3EEE3] px-4 py-6">
-          <div className="mx-auto max-w-2xl space-y-4">
-            <div className="h-20 border border-[#D6CFC0] bg-[#FAF7F0]" />
-            <div className="h-24 bg-[#1A1A1A]/10" />
-            <div className="h-64 border border-[#D6CFC0] bg-[#FAF7F0]" />
-          </div>
+        <div className="space-y-4">
+          <div className="h-16 border border-[#D6CFC0] bg-[#FAF7F0]" />
+          <div className="h-24 bg-[#1A1A1A]/10" />
+          <div className="h-64 border border-[#D6CFC0] bg-[#FAF7F0]" />
         </div>
       }
     >

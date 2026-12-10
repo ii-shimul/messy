@@ -121,6 +121,7 @@ export function BottomNav({ unreadCount = 0 }: { unreadCount?: number }) {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               aria-current={isActive ? "page" : undefined}
               className={`relative flex flex-col items-center justify-center gap-1 border-t-2 px-1 py-2.5 text-[11px] font-bold tracking-[0.06em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C23A2A] ${
                 idx < NAV_ITEMS.length - 1 ? "border-r border-[#D6CFC0]" : ""

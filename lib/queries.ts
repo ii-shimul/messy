@@ -4,6 +4,13 @@ import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
 import { months, notifications } from "@/db/schema";
 import { messTags } from "./cache-tags";
+import { getDhakaToday } from "./time";
+
+export async function getCachedDhakaToday(): Promise<string> {
+  "use cache";
+  cacheLife("messData");
+  return getDhakaToday();
+}
 
 export async function getUnreadNotificationCount(
   messId: string,

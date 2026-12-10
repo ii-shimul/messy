@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { markNotificationsReadAction } from "@/app/actions/meals";
-import { AppShell } from "@/components/app-shell";
 import { PushToggle } from "@/components/push-toggle";
 import { db } from "@/db";
 import { auditLogs, notifications, users } from "@/db/schema";
@@ -180,112 +179,110 @@ async function HistoryContent() {
   const isManager = context.membership.role === "manager";
 
   return (
-    <AppShell context={context} unreadCount={unreadCount}>
-      <div className="space-y-5">
-        {isManager ? (
-          <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-4">
-            <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-              Push Alerts
+    <div className="space-y-5">
+      {isManager ? (
+        <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-4">
+          <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
+            Push Alerts
+          </h2>
+          <p className="mt-1 text-xs text-[#6B6B6B]">
+            Get notified when a member changes a meal.
+          </p>
+          <div className="mt-3">
+            <PushToggle />
+          </div>
+        </section>
+      ) : null}
+
+      {isManager || alerts.length > 0 ? (
+        <section className="border border-[#D6CFC0] bg-[#FAF7F0]">
+          <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-3">
+            <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
+              Meal Edit Notifications ({unreadCount} unread)
             </h2>
-            <p className="mt-1 text-xs text-[#6B6B6B]">
-              Get notified when a member changes a meal.
-            </p>
-            <div className="mt-3">
-              <PushToggle />
-            </div>
-          </section>
-        ) : null}
-
-        {isManager || alerts.length > 0 ? (
-          <section className="border border-[#D6CFC0] bg-[#FAF7F0]">
-            <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-3">
-              <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
-                Meal Edit Notifications ({unreadCount} unread)
-              </h2>
-              {unreadCount > 0 ? (
-                <form action={markNotificationsReadAction}>
-                  <input type="hidden" name="messId" value={context.mess.id} />
-                  <button
-                    type="submit"
-                    className="cursor-pointer border border-[#1A1A1A] bg-[#F3EEE3] px-2.5 py-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-[#FAF7F0]"
-                  >
-                    Mark All Read
-                  </button>
-                </form>
-              ) : null}
-            </div>
-
-            {alerts.length === 0 ? (
-              <p className="px-4 py-4 text-sm text-[#6B6B6B]">
-                No notifications yet.
-              </p>
-            ) : (
-              <ul className="divide-y divide-[#D6CFC0]">
-                {alerts.map((alert) => (
-                  <li
-                    key={alert.id}
-                    className={`cv-auto px-4 py-3 text-sm ${
-                      alert.isRead ? "bg-[#FAF7F0]" : "bg-[#F9ECEA]"
-                    }`}
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium text-[#1A1A1A]">
-                        {alert.message}
-                      </span>
-                      <span className="shrink-0 font-mono text-[11px] text-[#6B6B6B] tabular-nums">
-                        {alert.createdAtLabel}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ) : null}
-
-        <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
-          <div className="border-b border-[#D6CFC0] px-4 py-3">
-            <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-              Audit Log
-            </h2>
+            {unreadCount > 0 ? (
+              <form action={markNotificationsReadAction}>
+                <input type="hidden" name="messId" value={context.mess.id} />
+                <button
+                  type="submit"
+                  className="cursor-pointer border border-[#1A1A1A] bg-[#F3EEE3] px-2.5 py-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-[#FAF7F0]"
+                >
+                  Mark All Read
+                </button>
+              </form>
+            ) : null}
           </div>
 
-          {logRows.length === 0 ? (
+          {alerts.length === 0 ? (
             <p className="px-4 py-4 text-sm text-[#6B6B6B]">
-              No audit entries recorded yet.
+              No notifications yet.
             </p>
           ) : (
             <ul className="divide-y divide-[#D6CFC0]">
-              {logRows.map((log) => (
-                <li key={log.id} className="cv-auto px-4 py-3 text-sm">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase text-[#1A1A1A]">
-                        {log.action}
-                      </span>
-                      <span className="font-bold text-[#1A1A1A]">
-                        {log.actorName}
-                      </span>
-                      <span className="font-mono text-xs text-[#1A1A1A]">
-                        {log.summary}
-                      </span>
-                    </div>
-                    <span className="font-mono text-[11px] text-[#6B6B6B] tabular-nums">
-                      {log.createdAtLabel}
+              {alerts.map((alert) => (
+                <li
+                  key={alert.id}
+                  className={`cv-auto px-4 py-3 text-sm ${
+                    alert.isRead ? "bg-[#FAF7F0]" : "bg-[#F9ECEA]"
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-medium text-[#1A1A1A]">
+                      {alert.message}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] text-[#6B6B6B] tabular-nums">
+                      {alert.createdAtLabel}
                     </span>
                   </div>
-                  {log.reason ? (
-                    <p className="mt-1 text-xs text-[#6B6B6B]">
-                      Reason: {log.reason}
-                    </p>
-                  ) : null}
                 </li>
               ))}
             </ul>
           )}
         </section>
-      </div>
-    </AppShell>
+      ) : null}
+
+      <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
+        <div className="border-b border-[#D6CFC0] px-4 py-3">
+          <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
+            Audit Log
+          </h2>
+        </div>
+
+        {logRows.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-[#6B6B6B]">
+            No audit entries recorded yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-[#D6CFC0]">
+            {logRows.map((log) => (
+              <li key={log.id} className="cv-auto px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase text-[#1A1A1A]">
+                      {log.action}
+                    </span>
+                    <span className="font-bold text-[#1A1A1A]">
+                      {log.actorName}
+                    </span>
+                    <span className="font-mono text-xs text-[#1A1A1A]">
+                      {log.summary}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#6B6B6B] tabular-nums">
+                    {log.createdAtLabel}
+                  </span>
+                </div>
+                {log.reason ? (
+                  <p className="mt-1 text-xs text-[#6B6B6B]">
+                    Reason: {log.reason}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -293,11 +290,9 @@ export default function HistoryPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh bg-[#F3EEE3] px-4 py-6">
-          <div className="mx-auto max-w-2xl space-y-4">
-            <div className="h-20 border border-[#D6CFC0] bg-[#FAF7F0]" />
-            <div className="h-64 border border-[#D6CFC0] bg-[#FAF7F0]" />
-          </div>
+        <div className="space-y-4">
+          <div className="h-24 border border-[#D6CFC0] bg-[#FAF7F0]" />
+          <div className="h-64 border border-[#D6CFC0] bg-[#FAF7F0]" />
         </div>
       }
     >

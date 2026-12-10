@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { and, asc, eq } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -11,6 +12,7 @@ import {
   type MemberStatus,
   type UserRole,
 } from "@/db/schema";
+import { messTags } from "./cache-tags";
 import { readAuthCookies, readSessionCookie } from "./session";
 
 export type AuthUser = {
@@ -88,104 +90,106 @@ export const getOptionalUser = cache(async (): Promise<AuthUser | null> => {
   return fetchActiveUserFromSession();
 });
 
-const getCachedMessContext = cache(
-  async (): Promise<CachedContextResolution> => {
-    await connection();
-    const { session, activeMessId } = await readAuthCookies();
-    if (!session) {
-      return { status: "unauthenticated" };
-    }
+async function getPrivateMessContext(): Promise<CachedContextResolution> {
+  "use cache: private";
+  cacheLife("messData");
 
-    const rows = await db
-      .select({
-        userId: users.id,
-        userName: users.name,
-        userPhone: users.phone,
-        userStatus: users.status,
-        tokenVersion: users.tokenVersion,
-        memberId: messMembers.id,
-        messId: messes.id,
-        messName: messes.name,
-        memberRole: messMembers.role,
-        memberStatus: messMembers.status,
-        lunch: messMembers.lunch,
-        dinner: messMembers.dinner,
-      })
-      .from(users)
-      .leftJoin(
-        messMembers,
-        and(eq(messMembers.userId, users.id), eq(messMembers.status, "active"))
-      )
-      .leftJoin(messes, eq(messMembers.messId, messes.id))
-      .where(eq(users.id, session.userId))
-      .orderBy(asc(messMembers.createdAt));
-
-    const first = rows[0];
-    if (
-      !first ||
-      first.userStatus !== "active" ||
-      first.tokenVersion !== session.tokenVersion
-    ) {
-      return { status: "unauthenticated" };
-    }
-
-    const user: AuthUser = {
-      id: first.userId,
-      name: first.userName,
-      phone: first.userPhone,
-    };
-
-    const activeMesses: MessMembershipSummary[] = [];
-    for (const row of rows) {
-      if (
-        row.memberId &&
-        row.messId &&
-        row.messName &&
-        row.memberRole &&
-        row.memberStatus &&
-        row.lunch !== null &&
-        row.dinner !== null
-      ) {
-        activeMesses.push({
-          messId: row.messId,
-          messName: row.messName,
-          memberId: row.memberId,
-          role: row.memberRole,
-          status: row.memberStatus,
-          lunch: row.lunch,
-          dinner: row.dinner,
-        });
-      }
-    }
-
-    if (activeMesses.length === 0) {
-      return { status: "no_mess", user };
-    }
-
-    const current =
-      (activeMessId
-        ? activeMesses.find((m) => m.messId === activeMessId)
-        : undefined) ?? activeMesses[0];
-
-    return {
-      status: "ok",
-      context: {
-        user,
-        mess: {
-          id: current.messId,
-          name: current.messName,
-        },
-        membership: {
-          id: current.memberId,
-          role: current.role,
-          lunch: current.lunch,
-          dinner: current.dinner,
-        },
-        messes: activeMesses,
-      },
-    };
+  const { session, activeMessId } = await readAuthCookies();
+  if (!session) {
+    return { status: "unauthenticated" };
   }
-);
+
+  const rows = await db
+    .select({
+      userId: users.id,
+      userName: users.name,
+      userPhone: users.phone,
+      userStatus: users.status,
+      tokenVersion: users.tokenVersion,
+      memberId: messMembers.id,
+      messId: messes.id,
+      messName: messes.name,
+      memberRole: messMembers.role,
+      memberStatus: messMembers.status,
+      lunch: messMembers.lunch,
+      dinner: messMembers.dinner,
+    })
+    .from(users)
+    .leftJoin(
+      messMembers,
+      and(eq(messMembers.userId, users.id), eq(messMembers.status, "active"))
+    )
+    .leftJoin(messes, eq(messMembers.messId, messes.id))
+    .where(eq(users.id, session.userId))
+    .orderBy(asc(messMembers.createdAt));
+
+  const first = rows[0];
+  if (
+    !first ||
+    first.userStatus !== "active" ||
+    first.tokenVersion !== session.tokenVersion
+  ) {
+    return { status: "unauthenticated" };
+  }
+
+  const user: AuthUser = {
+    id: first.userId,
+    name: first.userName,
+    phone: first.userPhone,
+  };
+
+  const activeMesses: MessMembershipSummary[] = [];
+  for (const row of rows) {
+    if (
+      row.memberId &&
+      row.messId &&
+      row.messName &&
+      row.memberRole &&
+      row.memberStatus &&
+      row.lunch !== null &&
+      row.dinner !== null
+    ) {
+      activeMesses.push({
+        messId: row.messId,
+        messName: row.messName,
+        memberId: row.memberId,
+        role: row.memberRole,
+        status: row.memberStatus,
+        lunch: row.lunch,
+        dinner: row.dinner,
+      });
+    }
+  }
+
+  if (activeMesses.length === 0) {
+    return { status: "no_mess", user };
+  }
+
+  const current =
+    (activeMessId
+      ? activeMesses.find((m) => m.messId === activeMessId)
+      : undefined) ?? activeMesses[0];
+
+  cacheTag(messTags.members(current.messId), messTags.meals(current.messId));
+
+  return {
+    status: "ok",
+    context: {
+      user,
+      mess: {
+        id: current.messId,
+        name: current.messName,
+      },
+      membership: {
+        id: current.memberId,
+        role: current.role,
+        lunch: current.lunch,
+        dinner: current.dinner,
+      },
+      messes: activeMesses,
+    },
+  };
+}
 
 export async function getUserActiveMesses(
   userId: string
@@ -217,7 +221,7 @@ export async function requireUser(): Promise<AuthUser> {
 }
 
 export async function requireMessContext(): Promise<MessContext> {
-  const resolution = await getCachedMessContext();
+  const resolution = await getPrivateMessContext();
   if (resolution.status === "unauthenticated") {
     redirect("/login");
   }

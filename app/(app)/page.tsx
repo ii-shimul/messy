@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
-import { AppShell } from "@/components/app-shell";
 import { db } from "@/db";
 import { bazarSchedule, meals, notifications, users } from "@/db/schema";
 import { requireMessContext } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
+import { getCachedDhakaToday } from "@/lib/queries";
 import { fetchMonthlyMoneySummary } from "@/lib/settlement";
-import { formatDhakaDateShort, getDhakaToday } from "@/lib/time";
+import { formatDhakaDateShort } from "@/lib/time";
 import { DashboardClient } from "./dashboard-client";
 
 async function fetchDashboardData(
@@ -96,8 +96,10 @@ async function fetchDashboardData(
 }
 
 async function DashboardContent() {
-  const context = await requireMessContext();
-  const today = getDhakaToday();
+  const [context, today] = await Promise.all([
+    requireMessContext(),
+    getCachedDhakaToday(),
+  ]);
   const data = await fetchDashboardData(
     context.mess.id,
     context.user.id,
@@ -105,32 +107,27 @@ async function DashboardContent() {
   );
 
   return (
-    <AppShell
-      context={context}
+    <DashboardClient
+      messId={context.mess.id}
+      userId={context.user.id}
+      role={context.membership.role}
+      today={today}
+      todayShort={formatDhakaDateShort(today)}
+      monthStatus={data.monthStatus}
+      cookLunchTotal={data.cookLunchTotal}
+      cookDinnerTotal={data.cookDinnerTotal}
+      todayShopperName={data.todayShopperName}
+      lunchSwitch={context.membership.lunch}
+      dinnerSwitch={context.membership.dinner}
+      myLunchCount={data.myLunchCount}
+      myDinnerCount={data.myDinnerCount}
       unreadCount={data.unreadCount}
-    >
-      <DashboardClient
-        messId={context.mess.id}
-        userId={context.user.id}
-        role={context.membership.role}
-        today={today}
-        todayShort={formatDhakaDateShort(today)}
-        monthStatus={data.monthStatus}
-        cookLunchTotal={data.cookLunchTotal}
-        cookDinnerTotal={data.cookDinnerTotal}
-        todayShopperName={data.todayShopperName}
-        lunchSwitch={context.membership.lunch}
-        dinnerSwitch={context.membership.dinner}
-        myLunchCount={data.myLunchCount}
-        myDinnerCount={data.myDinnerCount}
-        unreadCount={data.unreadCount}
-        recentAlerts={data.recentAlerts}
-        cashInHandPaisa={data.cashInHandPaisa}
-        mealRatePaisa={data.mealRatePaisa}
-        myMealBalancePaisa={data.myMealBalancePaisa}
-        myNetPayablePaisa={data.myNetPayablePaisa}
-      />
-    </AppShell>
+      recentAlerts={data.recentAlerts}
+      cashInHandPaisa={data.cashInHandPaisa}
+      mealRatePaisa={data.mealRatePaisa}
+      myMealBalancePaisa={data.myMealBalancePaisa}
+      myNetPayablePaisa={data.myNetPayablePaisa}
+    />
   );
 }
 
@@ -138,12 +135,10 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh bg-[#F3EEE3] px-4 py-6">
-          <div className="mx-auto max-w-2xl space-y-4">
-            <div className="h-20 border border-[#D6CFC0] bg-[#FAF7F0]" />
-            <div className="h-24 bg-[#1A1A1A]/10" />
-            <div className="h-44 border border-[#D6CFC0] bg-[#FAF7F0]" />
-          </div>
+        <div className="space-y-5">
+          <div className="h-24 bg-[#1A1A1A]/10" />
+          <div className="h-44 border border-[#D6CFC0] bg-[#FAF7F0]" />
+          <div className="h-28 border border-[#D6CFC0] bg-[#FAF7F0]" />
         </div>
       }
     >

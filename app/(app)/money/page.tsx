@@ -1,19 +1,13 @@
 import { Suspense } from "react";
 import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
-import { AppShell } from "@/components/app-shell";
 import { db } from "@/db";
 import { billShares, bills, deposits, users } from "@/db/schema";
 import { requireMessContext } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
-import { getUnreadNotificationCount } from "@/lib/queries";
+import { getCachedDhakaToday } from "@/lib/queries";
 import { fetchMonthlyMoneySummary } from "@/lib/settlement";
-import {
-  formatDhakaDateShort,
-  getDhakaMonth,
-  getDhakaToday,
-  getMonthInfo,
-} from "@/lib/time";
+import { formatDhakaDateShort, getMonthInfo } from "@/lib/time";
 import { MoneyClient, type MoneyTab } from "./money-client";
 
 async function fetchMoneyPageDetails(messId: string, targetMonth: string) {
@@ -113,22 +107,21 @@ async function MoneyContent({
     tab?: string | string[];
   }>;
 }) {
-  const [context, resolvedParams] = await Promise.all([
+  const [context, resolvedParams, today] = await Promise.all([
     requireMessContext(),
     searchParamsPromise,
+    getCachedDhakaToday(),
   ]);
   const rawMonth = Array.isArray(resolvedParams.month)
     ? resolvedParams.month[0]
     : resolvedParams.month;
 
-  const today = getDhakaToday();
-  const targetMonth = rawMonth ?? getDhakaMonth();
+  const targetMonth = rawMonth ?? today.slice(0, 7);
   const initialTab = normalizeTab(resolvedParams.tab);
 
-  const [summary, details, unreadCount] = await Promise.all([
+  const [summary, details] = await Promise.all([
     fetchMonthlyMoneySummary(context.mess.id, targetMonth),
     fetchMoneyPageDetails(context.mess.id, targetMonth),
-    getUnreadNotificationCount(context.mess.id, context.user.id),
   ]);
 
   const activeMembers = summary.members
@@ -141,24 +134,22 @@ async function MoneyContent({
       : summary.monthInfo.startDate;
 
   return (
-    <AppShell context={context} unreadCount={unreadCount}>
-      <MoneyClient
-        messId={context.mess.id}
-        currentUserId={context.user.id}
-        role={context.membership.role}
-        defaultDate={defaultDate}
-        initialTab={initialTab}
-        month={summary.monthInfo.month}
-        monthLabel={summary.monthInfo.label}
-        prevMonth={summary.monthInfo.prevMonth}
-        nextMonth={summary.monthInfo.nextMonth}
-        monthStatus={summary.monthStatus}
-        activeMembers={activeMembers}
-        settlement={summary.settlement}
-        depositList={details.depositList}
-        billList={details.billList}
-      />
-    </AppShell>
+    <MoneyClient
+      messId={context.mess.id}
+      currentUserId={context.user.id}
+      role={context.membership.role}
+      defaultDate={defaultDate}
+      initialTab={initialTab}
+      month={summary.monthInfo.month}
+      monthLabel={summary.monthInfo.label}
+      prevMonth={summary.monthInfo.prevMonth}
+      nextMonth={summary.monthInfo.nextMonth}
+      monthStatus={summary.monthStatus}
+      activeMembers={activeMembers}
+      settlement={summary.settlement}
+      depositList={details.depositList}
+      billList={details.billList}
+    />
   );
 }
 
@@ -166,12 +157,10 @@ export default function MoneyPage({ searchParams }: PageProps<"/money">) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh bg-[#F3EEE3] px-4 py-6">
-          <div className="mx-auto max-w-2xl space-y-4">
-            <div className="h-20 border border-[#D6CFC0] bg-[#FAF7F0]" />
-            <div className="h-24 bg-[#1A1A1A]/10" />
-            <div className="h-64 border border-[#D6CFC0] bg-[#FAF7F0]" />
-          </div>
+        <div className="space-y-4">
+          <div className="h-16 border border-[#D6CFC0] bg-[#FAF7F0]" />
+          <div className="h-24 bg-[#1A1A1A]/10" />
+          <div className="h-64 border border-[#D6CFC0] bg-[#FAF7F0]" />
         </div>
       }
     >

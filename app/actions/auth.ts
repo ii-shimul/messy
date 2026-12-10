@@ -2,7 +2,7 @@
 
 import bcrypt from "bcryptjs";
 import { and, eq, gt } from "drizzle-orm";
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
@@ -244,6 +244,7 @@ export async function loginAction(
 export async function logoutAction(): Promise<void> {
   await clearSessionCookie();
   await clearActiveMessCookie();
+  revalidatePath("/", "layout");
   redirect("/login");
 }
 

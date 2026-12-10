@@ -1,13 +1,12 @@
 import { Suspense } from "react";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
-import { AppShell } from "@/components/app-shell";
 import { db } from "@/db";
 import { meals, messMembers, months, users } from "@/db/schema";
 import { requireMessContext } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
-import { getUnreadNotificationCount } from "@/lib/queries";
-import { getDhakaMonth, getDhakaToday, getMonthInfo } from "@/lib/time";
+import { getCachedDhakaToday } from "@/lib/queries";
+import { getMonthInfo } from "@/lib/time";
 import {
   MealsSheetClient,
   type DayTotal,
@@ -105,41 +104,35 @@ async function MealsSheetContent({
 }: {
   searchParamsPromise: Promise<{ month?: string | string[] }>;
 }) {
-  const [context, resolvedParams] = await Promise.all([
+  const [context, resolvedParams, today] = await Promise.all([
     requireMessContext(),
     searchParamsPromise,
+    getCachedDhakaToday(),
   ]);
   const rawMonth = Array.isArray(resolvedParams.month)
     ? resolvedParams.month[0]
     : resolvedParams.month;
 
-  const today = getDhakaToday();
-  const targetMonth = rawMonth ?? getDhakaMonth();
-
-  const [sheet, unreadCount] = await Promise.all([
-    fetchMealsSheetCore(context.mess.id, targetMonth),
-    getUnreadNotificationCount(context.mess.id, context.user.id),
-  ]);
+  const targetMonth = rawMonth ?? today.slice(0, 7);
+  const sheet = await fetchMealsSheetCore(context.mess.id, targetMonth);
 
   return (
-    <AppShell context={context} unreadCount={unreadCount}>
-      <MealsSheetClient
-        messId={context.mess.id}
-        currentUserId={context.user.id}
-        role={context.membership.role}
-        today={today}
-        monthLabel={sheet.monthInfo.label}
-        prevMonth={sheet.monthInfo.prevMonth}
-        nextMonth={sheet.monthInfo.nextMonth}
-        monthStatus={sheet.monthStatus}
-        dates={sheet.monthInfo.dates}
-        members={sheet.members}
-        cellsByKey={sheet.cellsByKey}
-        dayTotals={sheet.dayTotals}
-        memberTotals={sheet.memberTotals}
-        grandTotal={sheet.grandTotal}
-      />
-    </AppShell>
+    <MealsSheetClient
+      messId={context.mess.id}
+      currentUserId={context.user.id}
+      role={context.membership.role}
+      today={today}
+      monthLabel={sheet.monthInfo.label}
+      prevMonth={sheet.monthInfo.prevMonth}
+      nextMonth={sheet.monthInfo.nextMonth}
+      monthStatus={sheet.monthStatus}
+      dates={sheet.monthInfo.dates}
+      members={sheet.members}
+      cellsByKey={sheet.cellsByKey}
+      dayTotals={sheet.dayTotals}
+      memberTotals={sheet.memberTotals}
+      grandTotal={sheet.grandTotal}
+    />
   );
 }
 
@@ -147,11 +140,9 @@ export default function MealsPage({ searchParams }: PageProps<"/meals">) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh bg-[#F3EEE3] px-4 py-6">
-          <div className="mx-auto max-w-2xl space-y-4">
-            <div className="h-20 border border-[#D6CFC0] bg-[#FAF7F0]" />
-            <div className="h-72 border border-[#D6CFC0] bg-[#FAF7F0]" />
-          </div>
+        <div className="space-y-4">
+          <div className="h-20 border border-[#D6CFC0] bg-[#FAF7F0]" />
+          <div className="h-72 border border-[#D6CFC0] bg-[#FAF7F0]" />
         </div>
       }
     >
