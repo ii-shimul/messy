@@ -1,21 +1,16 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { getUserActiveMesses, requireUser } from "@/lib/auth";
-import { readActiveMessCookie } from "@/lib/session";
 import { MessesClient, MessesHeader } from "./messes-client";
 
 async function MessesContent() {
   const user = await requireUser();
-  const [messes, cookieMessId] = await Promise.all([
-    getUserActiveMesses(user.id),
-    readActiveMessCookie(),
-  ]);
+  const messes = await getUserActiveMesses(user.id);
+  if (messes.length > 0) {
+    redirect("/");
+  }
 
-  const activeMessId =
-    (cookieMessId && messes.some((m) => m.messId === cookieMessId)
-      ? cookieMessId
-      : messes[0]?.messId) ?? null;
-
-  return <MessesClient activeMessId={activeMessId} messes={messes} />;
+  return <MessesClient />;
 }
 
 export default function MessesPage() {

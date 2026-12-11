@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
@@ -290,7 +290,7 @@ export async function assignBazarDutyAction(
         and(
           eq(messMembers.messId, parsed.data.messId),
           eq(messMembers.userId, parsed.data.assignedUserId),
-          eq(messMembers.status, "active")
+          ne(messMembers.status, "inactive")
         )
       )
       .limit(1);

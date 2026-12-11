@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { and, asc, desc, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
 import {
@@ -36,7 +36,7 @@ async function fetchBazarData(messId: string, targetMonth: string) {
         .where(
           and(
             eq(messMembers.messId, messId),
-            eq(messMembers.status, "active")
+            ne(messMembers.status, "inactive")
           )
         )
         .orderBy(asc(messMembers.createdAt)),

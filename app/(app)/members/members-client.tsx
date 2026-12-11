@@ -24,6 +24,7 @@ export type MemberSummary = {
   phone: string;
   role: UserRole;
   status: MemberStatus;
+  needsAccount: boolean;
   inviteUrl: string | null;
   whatsappUrl: string | null;
 };
@@ -191,15 +192,13 @@ export function MembersClient({
                       {formatRole(member.role, locale)}
                     </span>
                   ) : null}
-                  {member.status !== "active" ? (
-                    <span
-                      className={`border px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase ${
-                        member.status === "pending"
-                          ? "border-[#B45309] bg-[#FEF3C7] text-[#B45309]"
-                          : "border-[#B7B7B7] bg-[#F3EEE3] text-[#6B6B6B]"
-                      }`}
-                    >
+                  {member.status === "inactive" ? (
+                    <span className="border border-[#B7B7B7] bg-[#F3EEE3] px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]">
                       {formatMemberStatus(member.status, locale)}
+                    </span>
+                  ) : member.needsAccount ? (
+                    <span className="border border-[#B45309] bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#B45309]">
+                      {t.members.invitePending}
                     </span>
                   ) : null}
                 </div>
@@ -233,7 +232,7 @@ export function MembersClient({
                   </>
                 ) : null}
 
-                {member.status === "pending" ? (
+                {member.needsAccount ? (
                   <form action={reissueInviteAction}>
                     <input type="hidden" name="messId" value={messId} />
                     <input
@@ -251,8 +250,7 @@ export function MembersClient({
                   </form>
                 ) : null}
 
-                {member.userId !== currentUserId &&
-                member.status !== "pending" ? (
+                {member.userId !== currentUserId ? (
                   <form action={setMemberStatusAction}>
                     <input type="hidden" name="messId" value={messId} />
                     <input

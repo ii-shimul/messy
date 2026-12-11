@@ -99,7 +99,13 @@ export function computeMonthlySettlement(
     totalMessMeals += val;
   }
 
-  const cashInHandPaisa = totalCashDepositsPaisa - messFundBazarPaisa;
+  let totalBillsAllPaisa = 0;
+  for (const val of Object.values(input.billSharesByUser)) {
+    totalBillsAllPaisa += val;
+  }
+
+  const cashInHandPaisa =
+    totalCashDepositsPaisa - messFundBazarPaisa - totalBillsAllPaisa;
   const mealRatePaisa =
     totalMessMeals > 0 ? Math.round(totalBazarPaisa / totalMessMeals) : 0;
 
@@ -116,7 +122,7 @@ export function computeMonthlySettlement(
     const billsSharePaisa = input.billSharesByUser[member.userId] ?? 0;
 
     const hasActivity =
-      member.status === "active" ||
+      member.status !== "inactive" ||
       memberMeals > 0 ||
       cashDepositPaisa > 0 ||
       personalBazar > 0 ||

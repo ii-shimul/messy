@@ -1,6 +1,7 @@
 import { Suspense } from "react";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
+import { MemberMealSettingToggle } from "@/components/member-meal-setting-toggle";
 import { db } from "@/db";
 import {
   auditLogs,
@@ -165,17 +166,20 @@ function summarizeAuditPayload(
         bn: "আমন্ত্রণ লিঙ্ক পুনরায় তৈরি",
       };
     }
+    if (
+      typeof data.name === "string" &&
+      (data.invited === true || data.status === "pending")
+    ) {
+      return {
+        en: `invited ${data.name}`,
+        bn: `আমন্ত্রিত ${data.name}`,
+      };
+    }
     if (data.accountActivated || data.status === "active") {
       const name = typeof data.name === "string" ? ` (${data.name})` : "";
       return {
         en: `active member${name}`,
         bn: `সক্রিয় সদস্য${name}`,
-      };
-    }
-    if (typeof data.name === "string" && data.status === "pending") {
-      return {
-        en: `invited ${data.name}`,
-        bn: `আমন্ত্রিত ${data.name}`,
       };
     }
     if (
@@ -192,6 +196,12 @@ function summarizeAuditPayload(
   }
 
   if (targetTable === "messes") {
+    if (typeof data.allowMemberMealToggle === "boolean") {
+      return {
+        en: `member meal switches → ${data.allowMemberMealToggle ? "ON" : "OFF"}`,
+        bn: `সদস্যদের মিল সুইচ → ${data.allowMemberMealToggle ? "চালু" : "বন্ধ"}`,
+      };
+    }
     const messName =
       typeof data.messName === "string"
         ? data.messName
@@ -301,6 +311,8 @@ async function fetchGovernanceData(messId: string) {
         and(
           eq(messMembers.messId, messId),
           eq(messMembers.status, "active"),
+          eq(users.status, "active"),
+          isNull(messMembers.inviteToken),
           eq(messMembers.role, "member")
         )
       )
@@ -332,6 +344,11 @@ async function HistoryContent() {
     <div className="space-y-5">
       {isManager ? (
         <>
+          <MemberMealSettingToggle
+            messId={context.mess.id}
+            allowMemberMealToggle={context.mess.allowMemberMealToggle}
+          />
+
           <PushAlertsCard />
 
           <ManagerGovernancePanel

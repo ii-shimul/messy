@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -36,6 +36,7 @@ export type MessContext = {
   mess: {
     id: string;
     name: string;
+    allowMemberMealToggle: boolean;
   };
   membership: {
     id: string;
@@ -109,6 +110,7 @@ async function getPrivateMessContext(): Promise<CachedContextResolution> {
       memberId: messMembers.id,
       messId: messes.id,
       messName: messes.name,
+      allowMemberMealToggle: messes.allowMemberMealToggle,
       memberRole: messMembers.role,
       memberStatus: messMembers.status,
       lunch: messMembers.lunch,
@@ -117,7 +119,11 @@ async function getPrivateMessContext(): Promise<CachedContextResolution> {
     .from(users)
     .leftJoin(
       messMembers,
-      and(eq(messMembers.userId, users.id), eq(messMembers.status, "active"))
+      and(
+        eq(messMembers.userId, users.id),
+        eq(messMembers.status, "active"),
+        isNull(messMembers.inviteToken)
+      )
     )
     .leftJoin(messes, eq(messMembers.messId, messes.id))
     .where(eq(users.id, session.userId))
@@ -138,12 +144,15 @@ async function getPrivateMessContext(): Promise<CachedContextResolution> {
     phone: first.userPhone,
   };
 
-  const activeMesses: MessMembershipSummary[] = [];
+  const activeMesses: Array<
+    MessMembershipSummary & { allowMemberMealToggle: boolean }
+  > = [];
   for (const row of rows) {
     if (
       row.memberId &&
       row.messId &&
       row.messName &&
+      row.allowMemberMealToggle !== null &&
       row.memberRole &&
       row.memberStatus &&
       row.lunch !== null &&
@@ -152,6 +161,7 @@ async function getPrivateMessContext(): Promise<CachedContextResolution> {
       activeMesses.push({
         messId: row.messId,
         messName: row.messName,
+        allowMemberMealToggle: row.allowMemberMealToggle,
         memberId: row.memberId,
         role: row.memberRole,
         status: row.memberStatus,
@@ -179,6 +189,7 @@ async function getPrivateMessContext(): Promise<CachedContextResolution> {
       mess: {
         id: current.messId,
         name: current.messName,
+        allowMemberMealToggle: current.allowMemberMealToggle,
       },
       membership: {
         id: current.memberId,
@@ -186,7 +197,15 @@ async function getPrivateMessContext(): Promise<CachedContextResolution> {
         lunch: current.lunch,
         dinner: current.dinner,
       },
-      messes: activeMesses,
+      messes: activeMesses.map((m) => ({
+        messId: m.messId,
+        messName: m.messName,
+        memberId: m.memberId,
+        role: m.role,
+        status: m.status,
+        lunch: m.lunch,
+        dinner: m.dinner,
+      })),
     },
   };
 }
@@ -207,7 +226,11 @@ export async function getUserActiveMesses(
     .from(messMembers)
     .innerJoin(messes, eq(messMembers.messId, messes.id))
     .where(
-      and(eq(messMembers.userId, userId), eq(messMembers.status, "active"))
+      and(
+        eq(messMembers.userId, userId),
+        eq(messMembers.status, "active"),
+        isNull(messMembers.inviteToken)
+      )
     )
     .orderBy(asc(messMembers.createdAt));
 }
@@ -274,7 +297,8 @@ export async function requireActionMessMember(messId: string): Promise<{
       and(
         eq(messMembers.userId, users.id),
         eq(messMembers.messId, messId),
-        eq(messMembers.status, "active")
+        eq(messMembers.status, "active"),
+        isNull(messMembers.inviteToken)
       )
     )
     .where(eq(users.id, session.userId))

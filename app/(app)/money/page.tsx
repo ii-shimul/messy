@@ -125,7 +125,7 @@ async function MoneyContent({
   ]);
 
   const activeMembers = summary.members
-    .filter((m) => m.status === "active")
+    .filter((m) => m.status !== "inactive")
     .map((m) => ({ userId: m.userId, name: m.name }));
 
   const defaultDate =

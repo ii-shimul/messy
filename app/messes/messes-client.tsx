@@ -1,18 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
-import {
-  createMessAction,
-  switchMessAction,
-  type CreateMessState,
-} from "@/app/actions/messes";
+import { createMessAction, type CreateMessState } from "@/app/actions/messes";
 import { useLocale } from "@/components/language-provider";
 import { LanguageToggle } from "@/components/language-toggle";
 import { LogoutButton } from "@/components/logout-button";
 import { useOnlineStatus } from "@/components/pwa-runtime";
-import type { MessMembershipSummary } from "@/lib/auth";
-import { formatRole, toLocaleDigits } from "@/lib/i18n/format";
 
 export function MessesHeader() {
   const { t } = useLocale();
@@ -27,12 +20,6 @@ export function MessesHeader() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/"
-            className="border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
-          >
-            {t.common.backToDashboard}
-          </Link>
           <LanguageToggle />
           <LogoutButton />
         </div>
@@ -41,14 +28,8 @@ export function MessesHeader() {
   );
 }
 
-export function MessesClient({
-  activeMessId,
-  messes,
-}: {
-  activeMessId: string | null;
-  messes: MessMembershipSummary[];
-}) {
-  const { locale, t } = useLocale();
+export function MessesClient() {
+  const { t } = useLocale();
   const isOnline = useOnlineStatus();
   const [state, createAction, creating] = useActionState<
     CreateMessState,
@@ -57,58 +38,11 @@ export function MessesClient({
 
   return (
     <div className="space-y-6">
-      <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-5">
-        <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          {t.messes.yourMesses} ({toLocaleDigits(messes.length, locale)})
-        </h2>
-
-        {messes.length === 0 ? (
-          <p className="mt-2 text-sm text-[#6B6B6B]">{t.messes.empty}</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-[#D6CFC0]">
-            {messes.map((mess) => {
-              const isActive = mess.messId === activeMessId;
-              return (
-                <li
-                  key={mess.messId}
-                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-serif text-base font-bold text-[#1A1A1A]">
-                        {mess.messName}
-                      </span>
-                      <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1A1A1A]">
-                        {formatRole(mess.role, locale)}
-                      </span>
-                      {isActive ? (
-                        <span className="border border-[#2B6A45] bg-[#EAF3ED] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#2B6A45]">
-                          {t.messes.activeBadge}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {!isActive ? (
-                    <form action={switchMessAction}>
-                      <input type="hidden" name="messId" value={mess.messId} />
-                      <button
-                        type="submit"
-                        disabled={!isOnline}
-                        className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] transition-colors hover:bg-[#F3EEE3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-50"
-                      >
-                        {t.messes.switchBtn}
-                      </button>
-                    </form>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+      <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-5">
+        <p className="text-sm text-[#6B6B6B]">{t.messes.empty}</p>
       </section>
 
-      <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-5">
+      <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-5">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
           {t.messes.createNewMess}
         </h2>

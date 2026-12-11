@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
@@ -59,7 +59,7 @@ async function runDailyMealsCron() {
         eq(months.status, "open")
       )
     )
-    .where(eq(messMembers.status, "active"));
+    .where(ne(messMembers.status, "inactive"));
 
   if (activeRows.length === 0) {
     return {

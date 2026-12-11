@@ -40,6 +40,7 @@ async function fetchMessMembers(
       phone: users.phone,
       role: messMembers.role,
       status: messMembers.status,
+      userStatus: users.status,
       inviteToken: messMembers.inviteToken,
       inviteExpiresAt: messMembers.inviteExpiresAt,
     })
@@ -51,11 +52,16 @@ async function fetchMessMembers(
   const now = Date.now();
 
   return rows.map((row) => {
+    const needsAccount =
+      row.status !== "inactive" &&
+      (row.userStatus === "pending" ||
+        row.inviteToken !== null ||
+        row.status === "pending");
     const hasActiveInvite =
+      needsAccount &&
       Boolean(row.inviteToken) &&
       row.inviteExpiresAt !== null &&
-      row.inviteExpiresAt.getTime() > now &&
-      row.status === "pending";
+      row.inviteExpiresAt.getTime() > now;
 
     const inviteUrl = hasActiveInvite
       ? `${origin}/invite/${row.inviteToken}`
@@ -68,6 +74,7 @@ async function fetchMessMembers(
       phone: row.phone,
       role: row.role,
       status: row.status,
+      needsAccount,
       inviteUrl,
       whatsappUrl: inviteUrl
         ? buildWhatsAppInviteUrl(row.phone, row.name, messName, inviteUrl)

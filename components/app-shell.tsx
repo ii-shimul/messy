@@ -6,7 +6,7 @@ import { BottomNav } from "./bottom-nav";
 import { PwaRuntime } from "./pwa-runtime";
 
 export async function AppHeader() {
-  const { user, mess, membership, messes } = await requireMessContext();
+  const { user, mess, membership } = await requireMessContext();
 
   return (
     <AppHeaderClient
@@ -14,7 +14,6 @@ export async function AppHeader() {
       role={membership.role}
       userName={user.name}
       phoneLocal={formatBdPhoneLocal(user.phone)}
-      messCount={messes.length}
     />
   );
 }

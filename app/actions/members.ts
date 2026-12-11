@@ -2,7 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
@@ -115,12 +115,31 @@ export async function createMemberInviteAction(
         });
     } else {
       isExistingUser = targetUser.status === "active";
+
+      const [otherMembership] = await tx
+        .select({ id: messMembers.id })
+        .from(messMembers)
+        .where(
+          and(
+            eq(messMembers.userId, targetUser.id),
+            ne(messMembers.messId, parsed.data.messId),
+            ne(messMembers.status, "inactive")
+          )
+        )
+        .limit(1);
+
+      if (otherMembership) {
+        return {
+          error: "This phone number already belongs to another mess." as const,
+        };
+      }
     }
 
     const [existingMembership] = await tx
       .select({
         id: messMembers.id,
         status: messMembers.status,
+        inviteToken: messMembers.inviteToken,
       })
       .from(messMembers)
       .where(
@@ -131,7 +150,11 @@ export async function createMemberInviteAction(
       )
       .limit(1);
 
-    if (existingMembership?.status === "active") {
+    if (
+      existingMembership?.status === "active" &&
+      existingMembership.inviteToken === null &&
+      targetUser.status === "active"
+    ) {
       return {
         error: "This phone is already an active member of this mess." as const,
       };
@@ -143,7 +166,7 @@ export async function createMemberInviteAction(
       await tx
         .update(messMembers)
         .set({
-          status: "pending",
+          status: "active",
           inviteToken,
           inviteExpiresAt,
         })
@@ -157,7 +180,7 @@ export async function createMemberInviteAction(
         targetTable: "mess_members",
         targetId: memberId,
         oldData: { status: existingMembership.status },
-        newData: { status: "pending", inviteReissued: true },
+        newData: { status: "active", inviteReissued: true },
         reason: "Manager re-invited member to mess",
       });
     } else {
@@ -167,7 +190,7 @@ export async function createMemberInviteAction(
           messId: parsed.data.messId,
           userId: targetUser.id,
           role: "member",
-          status: "pending",
+          status: "active",
           lunch: true,
           dinner: true,
           inviteToken,
@@ -186,7 +209,8 @@ export async function createMemberInviteAction(
           name: targetUser.name,
           phone: targetUser.phone,
           role: "member",
-          status: "pending",
+          status: "active",
+          invited: true,
         },
         reason: "Manager invited member to mess",
       });
@@ -209,6 +233,9 @@ export async function createMemberInviteAction(
   }
 
   updateTag(messTags.members(parsed.data.messId));
+  updateTag(messTags.meals(parsed.data.messId));
+  updateTag(messTags.bazar(parsed.data.messId));
+  updateTag(messTags.money(parsed.data.messId));
   updateTag(messTags.history(parsed.data.messId));
   return { created: result.created };
 }
@@ -232,24 +259,33 @@ export async function reissueInviteAction(formData: FormData): Promise<void> {
       .select({
         id: messMembers.id,
         status: messMembers.status,
+        inviteToken: messMembers.inviteToken,
+        userStatus: users.status,
       })
       .from(messMembers)
+      .innerJoin(users, eq(messMembers.userId, users.id))
       .where(
         and(
           eq(messMembers.id, parsed.data.memberId),
           eq(messMembers.messId, parsed.data.messId),
-          eq(messMembers.status, "pending")
+          ne(messMembers.status, "inactive")
         )
       )
       .limit(1);
 
-    if (!target) {
-      throw new Error("Only pending invites in this mess can be re-issued");
+    if (
+      !target ||
+      (target.userStatus !== "pending" &&
+        target.inviteToken === null &&
+        target.status !== "pending")
+    ) {
+      throw new Error("This member has already accepted their invite.");
     }
 
     await tx
       .update(messMembers)
       .set({
+        status: "active",
         inviteToken,
         inviteExpiresAt,
       })
@@ -261,13 +297,16 @@ export async function reissueInviteAction(formData: FormData): Promise<void> {
       action: "UPDATE",
       targetTable: "mess_members",
       targetId: target.id,
-      oldData: { status: "pending" },
+      oldData: { status: target.status },
       newData: { inviteReissued: true },
       reason: "Manager re-issued pending invite link",
     });
   });
 
   updateTag(messTags.members(parsed.data.messId));
+  updateTag(messTags.meals(parsed.data.messId));
+  updateTag(messTags.bazar(parsed.data.messId));
+  updateTag(messTags.money(parsed.data.messId));
   updateTag(messTags.history(parsed.data.messId));
 }
 
@@ -310,6 +349,24 @@ export async function setMemberStatusAction(formData: FormData): Promise<void> {
       throw new Error("Manager cannot deactivate themselves");
     }
 
+    if (parsed.data.nextStatus === "active") {
+      const [otherMembership] = await tx
+        .select({ id: messMembers.id })
+        .from(messMembers)
+        .where(
+          and(
+            eq(messMembers.userId, target.userId),
+            ne(messMembers.messId, parsed.data.messId),
+            ne(messMembers.status, "inactive")
+          )
+        )
+        .limit(1);
+
+      if (otherMembership) {
+        throw new Error("This member already belongs to another mess.");
+      }
+    }
+
     await tx
       .update(messMembers)
       .set({
@@ -336,6 +393,8 @@ export async function setMemberStatusAction(formData: FormData): Promise<void> {
 
   updateTag(messTags.members(parsed.data.messId));
   updateTag(messTags.meals(parsed.data.messId));
+  updateTag(messTags.bazar(parsed.data.messId));
+  updateTag(messTags.money(parsed.data.messId));
   updateTag(messTags.history(parsed.data.messId));
 }
 
@@ -411,6 +470,8 @@ export async function transferManagerRoleAction(
           eq(messMembers.messId, parsed.data.messId),
           eq(messMembers.userId, parsed.data.targetUserId),
           eq(messMembers.status, "active"),
+          eq(users.status, "active"),
+          isNull(messMembers.inviteToken),
           eq(messMembers.role, "member")
         )
       )

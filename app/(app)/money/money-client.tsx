@@ -69,16 +69,18 @@ function SettlementPanel({
   settlement: MonthlySettlementSummary;
 }) {
   const { locale, t } = useLocale();
+  const totalMealBalancePaisa =
+    settlement.totalDepositsAllPaisa - settlement.totalMealCostPaisa;
 
   return (
     <section className="space-y-4">
       <div className="border border-[#1A1A1A] bg-[#FAF7F0]">
         <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-2.5">
           <span className="font-serif text-base font-bold text-[#1A1A1A]">
-            {t.money.settlement.memberBalances}
+            {t.money.settlement.mealCalculation}
           </span>
           <span className="font-mono text-[11px] font-bold text-[#6B6B6B]">
-            {t.money.settlement.signHint}
+            {t.money.settlement.mealSignHint}
           </span>
         </div>
 
@@ -102,6 +104,118 @@ function SettlementPanel({
                   </th>
                   <th className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[11px] font-bold uppercase text-[#1A1A1A]">
                     {t.money.settlement.deposit}
+                  </th>
+                  <th className="bg-[#1A1A1A] px-3 py-2.5 text-right text-[11px] font-bold uppercase text-[#FAF7F0]">
+                    {t.money.settlement.mealBal}
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-[#D6CFC0]">
+                {settlement.rows.map((row) => {
+                  const isMe = row.userId === currentUserId;
+                  const balColor =
+                    row.mealBalancePaisa > 0
+                      ? "text-[#2B6A45]"
+                      : row.mealBalancePaisa < 0
+                        ? "text-[#C23A2A]"
+                        : "text-[#1A1A1A]";
+
+                  return (
+                    <tr
+                      key={row.userId}
+                      className={isMe ? "bg-[#F9ECEA]" : "bg-[#FAF7F0]"}
+                    >
+                      <th
+                        className={`sticky left-0 z-10 border-r border-[#1A1A1A] px-3 py-2.5 font-sans text-xs font-bold text-[#1A1A1A] ${
+                          isMe ? "bg-[#F9ECEA]" : "bg-[#FAF7F0]"
+                        }`}
+                      >
+                        <div className="truncate">{row.name}</div>
+                        {row.personalBazarPaisa > 0 ? (
+                          <div className="font-mono text-[11px] font-normal text-[#2B6A45]">
+                            +
+                            {formatMoney(row.personalBazarPaisa, locale, {
+                              includeCurrency: false,
+                            })}{" "}
+                            {t.money.settlement.bazarSuffix}
+                          </div>
+                        ) : null}
+                      </th>
+                      <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right font-bold text-[#1A1A1A]">
+                        {toLocaleDigits(row.totalMeals, locale)}
+                      </td>
+                      <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[#1A1A1A]">
+                        {formatMoney(row.mealCostPaisa, locale, {
+                          includeCurrency: false,
+                        })}
+                      </td>
+                      <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[#1A1A1A]">
+                        {formatMoney(row.totalDepositPaisa, locale, {
+                          includeCurrency: false,
+                        })}
+                      </td>
+                      <td
+                        className={`px-3 py-2.5 text-right font-bold ${balColor}`}
+                      >
+                        {formatMoney(row.mealBalancePaisa, locale, {
+                          signed: true,
+                          includeCurrency: false,
+                        })}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+
+              <tfoot>
+                <tr className="border-t-2 border-[#1A1A1A] bg-[#1A1A1A] text-[#FAF7F0]">
+                  <th className="sticky left-0 z-10 border-r border-[#FAF7F0]/25 bg-[#1A1A1A] px-3 py-2.5 font-sans text-[11px] font-bold tracking-[0.06em] uppercase">
+                    {t.money.settlement.messTotal}
+                  </th>
+                  <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
+                    {toLocaleDigits(settlement.totalMessMeals, locale)}
+                  </td>
+                  <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
+                    {formatMoney(settlement.totalMealCostPaisa, locale, {
+                      includeCurrency: false,
+                    })}
+                  </td>
+                  <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
+                    {formatMoney(settlement.totalDepositsAllPaisa, locale, {
+                      includeCurrency: false,
+                    })}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-bold">
+                    {formatMoney(totalMealBalancePaisa, locale, {
+                      signed: true,
+                      includeCurrency: false,
+                    })}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {settlement.rows.length > 0 && settlement.totalBillsPaisa > 0 ? (
+        <div className="border border-[#1A1A1A] bg-[#FAF7F0]">
+          <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-2.5">
+            <span className="font-serif text-base font-bold text-[#1A1A1A]">
+              {t.money.settlement.billsAndFinal}
+            </span>
+            <span className="font-mono text-[11px] font-bold text-[#6B6B6B]">
+              {t.money.settlement.signHint}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left font-mono text-xs tabular-nums">
+              <thead>
+                <tr className="border-b border-[#1A1A1A] bg-[#F3EEE3]">
+                  <th className="sticky left-0 z-10 min-w-[120px] border-r border-[#1A1A1A] bg-[#F3EEE3] px-3 py-2.5 font-sans text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A]">
+                    {t.money.settlement.member}
                   </th>
                   <th className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[11px] font-bold uppercase text-[#1A1A1A]">
                     {t.money.settlement.mealBal}
@@ -140,29 +254,7 @@ function SettlementPanel({
                         }`}
                       >
                         <div className="truncate">{row.name}</div>
-                        {row.personalBazarPaisa > 0 ? (
-                          <div className="font-mono text-[11px] font-normal text-[#2B6A45]">
-                            +
-                            {formatMoney(row.personalBazarPaisa, locale, {
-                              includeCurrency: false,
-                            })}{" "}
-                            {t.money.settlement.bazarSuffix}
-                          </div>
-                        ) : null}
                       </th>
-                      <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right font-bold text-[#1A1A1A]">
-                        {toLocaleDigits(row.totalMeals, locale)}
-                      </td>
-                      <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[#1A1A1A]">
-                        {formatMoney(row.mealCostPaisa, locale, {
-                          includeCurrency: false,
-                        })}
-                      </td>
-                      <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[#1A1A1A]">
-                        {formatMoney(row.totalDepositPaisa, locale, {
-                          includeCurrency: false,
-                        })}
-                      </td>
                       <td
                         className={`border-r border-[#D6CFC0] px-2.5 py-2.5 text-right font-bold ${balColor}`}
                       >
@@ -195,25 +287,10 @@ function SettlementPanel({
                     {t.money.settlement.messTotal}
                   </th>
                   <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {toLocaleDigits(settlement.totalMessMeals, locale)}
-                  </td>
-                  <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {formatMoney(settlement.totalMealCostPaisa, locale, {
+                    {formatMoney(totalMealBalancePaisa, locale, {
+                      signed: true,
                       includeCurrency: false,
                     })}
-                  </td>
-                  <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {formatMoney(settlement.totalDepositsAllPaisa, locale, {
-                      includeCurrency: false,
-                    })}
-                  </td>
-                  <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {formatMoney(
-                      settlement.totalDepositsAllPaisa -
-                        settlement.totalMealCostPaisa,
-                      locale,
-                      { signed: true, includeCurrency: false }
-                    )}
                   </td>
                   <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
                     {formatMoney(settlement.totalBillsPaisa, locale, {
@@ -230,8 +307,8 @@ function SettlementPanel({
               </tfoot>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="border border-[#D6CFC0] bg-[#FAF7F0] p-4">
@@ -281,10 +358,18 @@ function SettlementPanel({
             </div>
             <div className="flex justify-between">
               <span className="text-[#6B6B6B]">
-                {t.money.settlement.messFundSpent}
+                {t.money.settlement.messFundBazar}
               </span>
               <span className="font-bold text-[#1A1A1A]">
                 -{formatMoney(settlement.messFundBazarPaisa, locale)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#6B6B6B]">
+                {t.money.settlement.optionalBillsCut}
+              </span>
+              <span className="font-bold text-[#1A1A1A]">
+                -{formatMoney(settlement.totalBillsPaisa, locale)}
               </span>
             </div>
             <div className="flex justify-between border-t border-[#D6CFC0] pt-1">

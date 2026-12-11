@@ -56,6 +56,9 @@ export const messes = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     name: text("name").notNull(),
+    allowMemberMealToggle: boolean("allow_member_meal_toggle")
+      .notNull()
+      .default(true),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),

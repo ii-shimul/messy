@@ -1,4 +1,7 @@
-const SHELL_CACHE = "messy-shell-v1";
+const SHELL_CACHE = "messy-shell-v2";
+const IS_LOCAL_DEV =
+  self.location.hostname === "localhost" ||
+  self.location.hostname === "127.0.0.1";
 const STATIC_ASSETS = [
   "/offline",
   "/manifest.webmanifest",
@@ -52,6 +55,9 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (IS_LOCAL_DEV) {
+    return;
+  }
   const { request } = event;
   if (request.method !== "GET") {
     return;

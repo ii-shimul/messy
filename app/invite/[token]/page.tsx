@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { messMembers, messes, users } from "@/db/schema";
 import { getOptionalUser } from "@/lib/auth";
@@ -29,7 +29,7 @@ async function lookupActiveInvite(token: string) {
       and(
         eq(messMembers.inviteToken, token),
         gt(messMembers.inviteExpiresAt, new Date()),
-        eq(messMembers.status, "pending")
+        ne(messMembers.status, "inactive")
       )
     )
     .limit(1);

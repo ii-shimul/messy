@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -285,13 +285,30 @@ export async function acceptInviteAction(
       and(
         eq(messMembers.inviteToken, parsed.data.token),
         gt(messMembers.inviteExpiresAt, now),
-        eq(messMembers.status, "pending")
+        ne(messMembers.status, "inactive")
       )
     )
     .limit(1);
 
   if (!inviteRow) {
     return { error: "This invite link is invalid or has expired." };
+  }
+
+  const [otherActiveMembership] = await db
+    .select({ id: messMembers.id })
+    .from(messMembers)
+    .where(
+      and(
+        eq(messMembers.userId, inviteRow.userId),
+        ne(messMembers.messId, inviteRow.messId),
+        eq(messMembers.status, "active"),
+        isNull(messMembers.inviteToken)
+      )
+    )
+    .limit(1);
+
+  if (otherActiveMembership) {
+    return { error: "This account already belongs to another mess." };
   }
 
   if (!inviteRow.userPasswordHash) {
@@ -318,7 +335,8 @@ export async function acceptInviteAction(
         .where(
           and(
             eq(messMembers.id, inviteRow.memberId),
-            eq(messMembers.status, "pending")
+            eq(messMembers.inviteToken, parsed.data.token),
+            ne(messMembers.status, "inactive")
           )
         )
         .returning({ id: messMembers.id });
@@ -356,6 +374,8 @@ export async function acceptInviteAction(
 
     updateTag(messTags.members(inviteRow.messId));
     updateTag(messTags.meals(inviteRow.messId));
+    updateTag(messTags.bazar(inviteRow.messId));
+    updateTag(messTags.money(inviteRow.messId));
     updateTag(messTags.history(inviteRow.messId));
     await setSessionCookie(inviteRow.userId, nextTokenVersion);
     await setActiveMessCookie(inviteRow.messId);
@@ -391,7 +411,8 @@ export async function acceptInviteAction(
       .where(
         and(
           eq(messMembers.id, inviteRow.memberId),
-          eq(messMembers.status, "pending")
+          eq(messMembers.inviteToken, parsed.data.token),
+          ne(messMembers.status, "inactive")
         )
       )
       .returning({ id: messMembers.id });
@@ -420,6 +441,8 @@ export async function acceptInviteAction(
 
   updateTag(messTags.members(inviteRow.messId));
   updateTag(messTags.meals(inviteRow.messId));
+  updateTag(messTags.bazar(inviteRow.messId));
+  updateTag(messTags.money(inviteRow.messId));
   updateTag(messTags.history(inviteRow.messId));
   await setSessionCookie(inviteRow.userId, inviteRow.tokenVersion);
   await setActiveMessCookie(inviteRow.messId);

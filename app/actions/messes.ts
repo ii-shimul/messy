@@ -1,12 +1,18 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { and, eq, isNull } from "drizzle-orm";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { recordAuditLog } from "@/db/audit";
 import { messMembers, messes, months } from "@/db/schema";
-import { requireActionMessMember, requireActionUser } from "@/lib/auth";
+import {
+  requireActionMessManager,
+  requireActionMessMember,
+  requireActionUser,
+} from "@/lib/auth";
+import { messTags } from "@/lib/cache-tags";
 import { setActiveMessCookie } from "@/lib/session";
 import { getDhakaMonth } from "@/lib/time";
 
@@ -26,6 +32,11 @@ const SwitchMessSchema = z.object({
   messId: z.string().uuid("Invalid mess ID."),
 });
 
+const UpdateMessSettingsSchema = z.object({
+  messId: z.string().uuid("Invalid mess ID."),
+  allowMemberMealToggle: z.enum(["true", "false"]),
+});
+
 export async function createMessAction(
   _prevState: CreateMessState,
   formData: FormData
@@ -42,7 +53,26 @@ export async function createMessAction(
 
   const currentMonth = getDhakaMonth();
 
-  const createdMess = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    const [existingMembership] = await tx
+      .select({ id: messMembers.id })
+      .from(messMembers)
+      .where(
+        and(
+          eq(messMembers.userId, user.id),
+          eq(messMembers.status, "active"),
+          isNull(messMembers.inviteToken)
+        )
+      )
+      .limit(1);
+
+    if (existingMembership) {
+      return {
+        error:
+          "You already belong to a mess. Each account can only belong to one mess." as const,
+      };
+    }
+
     const [insertedMess] = await tx
       .insert(messes)
       .values({
@@ -76,10 +106,14 @@ export async function createMessAction(
       reason: "Created new mess",
     });
 
-    return insertedMess;
+    return { mess: insertedMess };
   });
 
-  await setActiveMessCookie(createdMess.id);
+  if ("error" in result) {
+    return { error: result.error };
+  }
+
+  await setActiveMessCookie(result.mess.id);
   revalidatePath("/messes");
   revalidatePath("/", "layout");
   redirect("/");
@@ -97,4 +131,54 @@ export async function switchMessAction(formData: FormData): Promise<void> {
   await setActiveMessCookie(parsed.data.messId);
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+export async function updateMessSettingsAction(
+  formData: FormData
+): Promise<void> {
+  const parsed = UpdateMessSettingsSchema.safeParse({
+    messId: formData.get("messId"),
+    allowMemberMealToggle: formData.get("allowMemberMealToggle"),
+  });
+  if (!parsed.success) {
+    throw new Error("Invalid mess setting request");
+  }
+
+  const { user } = await requireActionMessManager(parsed.data.messId);
+  const nextValue = parsed.data.allowMemberMealToggle === "true";
+
+  await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ allowMemberMealToggle: messes.allowMemberMealToggle })
+      .from(messes)
+      .where(eq(messes.id, parsed.data.messId))
+      .limit(1);
+
+    if (!existing) {
+      throw new Error("Mess not found.");
+    }
+
+    await tx
+      .update(messes)
+      .set({ allowMemberMealToggle: nextValue })
+      .where(eq(messes.id, parsed.data.messId));
+
+    await recordAuditLog(tx, {
+      messId: parsed.data.messId,
+      actorUserId: user.id,
+      action: "UPDATE",
+      targetTable: "messes",
+      targetId: parsed.data.messId,
+      oldData: { allowMemberMealToggle: existing.allowMemberMealToggle },
+      newData: { allowMemberMealToggle: nextValue },
+      reason: nextValue
+        ? "Enabled member meal toggles"
+        : "Disabled member meal toggles",
+    });
+  });
+
+  updateTag(messTags.members(parsed.data.messId));
+  updateTag(messTags.meals(parsed.data.messId));
+  updateTag(messTags.history(parsed.data.messId));
+  revalidatePath("/", "layout");
 }

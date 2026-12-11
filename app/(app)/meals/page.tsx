@@ -10,6 +10,7 @@ import { getMonthInfo } from "@/lib/time";
 import {
   MealsSheetClient,
   type DayTotal,
+  type MealsTab,
   type SheetCell,
   type SheetMember,
 } from "./meals-sheet-client";
@@ -85,7 +86,7 @@ async function fetchMealsSheetCore(messId: string, targetMonth: string) {
   }
 
   const members: SheetMember[] = memberRows.filter(
-    (m) => m.status === "active" || userIdsWithMeals.has(m.userId)
+    (m) => m.status !== "inactive" || userIdsWithMeals.has(m.userId)
   );
 
   return {
@@ -99,10 +100,24 @@ async function fetchMealsSheetCore(messId: string, targetMonth: string) {
   };
 }
 
+function normalizeTab(
+  raw: string | string[] | undefined,
+  isManager: boolean
+): MealsTab {
+  const val = Array.isArray(raw) ? raw[0] : raw;
+  if (isManager) {
+    return val === "sheet" ? "sheet" : "log";
+  }
+  return "sheet";
+}
+
 async function MealsSheetContent({
   searchParamsPromise,
 }: {
-  searchParamsPromise: Promise<{ month?: string | string[] }>;
+  searchParamsPromise: Promise<{
+    month?: string | string[];
+    tab?: string | string[];
+  }>;
 }) {
   const [context, resolvedParams, today] = await Promise.all([
     requireMessContext(),
@@ -114,6 +129,10 @@ async function MealsSheetContent({
     : resolvedParams.month;
 
   const targetMonth = rawMonth ?? today.slice(0, 7);
+  const initialTab = normalizeTab(
+    resolvedParams.tab,
+    context.membership.role === "manager"
+  );
   const sheet = await fetchMealsSheetCore(context.mess.id, targetMonth);
 
   return (
@@ -121,6 +140,8 @@ async function MealsSheetContent({
       messId={context.mess.id}
       currentUserId={context.user.id}
       role={context.membership.role}
+      allowMemberMealToggle={context.mess.allowMemberMealToggle}
+      initialTab={initialTab}
       today={today}
       month={sheet.monthInfo.month}
       monthLabel={sheet.monthInfo.label}

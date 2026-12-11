@@ -1,13 +1,23 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { db, type DbClient } from "@/db";
 import { recordAuditLog } from "@/db/audit";
-import { meals, messMembers, months, notifications, users } from "@/db/schema";
-import { requireActionMessMember } from "@/lib/auth";
+import {
+  meals,
+  messMembers,
+  messes,
+  months,
+  notifications,
+  users,
+} from "@/db/schema";
+import {
+  requireActionMessManager,
+  requireActionMessMember,
+} from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
 import { sendPushToUsers } from "@/lib/push";
 import {
@@ -26,6 +36,14 @@ export type MealActionState = {
 
 const ToggleSwitchSchema = z.object({
   messId: z.string().uuid("Invalid mess ID."),
+  mealType: z.enum(["lunch", "dinner"]),
+  nextValue: z.enum(["true", "false"]),
+});
+
+const ManagerToggleMealSchema = z.object({
+  messId: z.string().uuid("Invalid mess ID."),
+  targetUserId: z.string().uuid("Invalid member ID."),
+  date: z.string().refine(isValidDateString, "Invalid date."),
   mealType: z.enum(["lunch", "dinner"]),
   nextValue: z.enum(["true", "false"]),
 });
@@ -129,6 +147,17 @@ export async function toggleDailySwitchAction(
   const now = new Date();
 
   const txResult = await db.transaction(async (tx) => {
+    if (membership.role !== "manager") {
+      const [messRow] = await tx
+        .select({ allowMemberMealToggle: messes.allowMemberMealToggle })
+        .from(messes)
+        .where(eq(messes.id, parsed.data.messId))
+        .limit(1);
+      if (!messRow?.allowMemberMealToggle) {
+        throw new Error("Daily meal switches are managed by the mess manager.");
+      }
+    }
+
     const isOpen = await ensureOpenMonth(tx, parsed.data.messId, currentMonth);
     if (!isOpen) {
       throw new Error("This month is closed.");
@@ -298,6 +327,17 @@ export async function upsertMealCountAction(
   const now = new Date();
 
   const txResult = await db.transaction(async (tx) => {
+    if (membership.role !== "manager") {
+      const [messRow] = await tx
+        .select({ allowMemberMealToggle: messes.allowMemberMealToggle })
+        .from(messes)
+        .where(eq(messes.id, parsed.data.messId))
+        .limit(1);
+      if (!messRow?.allowMemberMealToggle) {
+        return { error: "Meal edits are managed by the mess manager." as const };
+      }
+    }
+
     const [targetMembership] = await tx
       .select({
         id: messMembers.id,
@@ -472,4 +512,156 @@ export async function markNotificationsReadAction(
     );
 
   updateTag(messTags.alerts(parsed.data.messId, user.id));
+}
+
+export async function managerToggleMemberMealAction(
+  formData: FormData
+): Promise<void> {
+  const parsed = ManagerToggleMealSchema.safeParse({
+    messId: formData.get("messId"),
+    targetUserId: formData.get("targetUserId"),
+    date: formData.get("date"),
+    mealType: formData.get("mealType"),
+    nextValue: formData.get("nextValue"),
+  });
+  if (!parsed.success) {
+    throw new Error("Invalid meal toggle request");
+  }
+
+  const { user: manager } = await requireActionMessManager(parsed.data.messId);
+  const nextBool = parsed.data.nextValue === "true";
+  const today = getDhakaToday();
+  const targetMonth = parsed.data.date.slice(0, 7);
+  const now = new Date();
+
+  await db.transaction(async (tx) => {
+    const isOpen = await ensureOpenMonth(tx, parsed.data.messId, targetMonth);
+    if (!isOpen) {
+      throw new Error("This month is closed.");
+    }
+
+    const [targetMembership] = await tx
+      .select({
+        id: messMembers.id,
+        userName: users.name,
+      })
+      .from(messMembers)
+      .innerJoin(users, eq(messMembers.userId, users.id))
+      .where(
+        and(
+          eq(messMembers.messId, parsed.data.messId),
+          eq(messMembers.userId, parsed.data.targetUserId),
+          ne(messMembers.status, "inactive")
+        )
+      )
+      .limit(1);
+
+    if (!targetMembership) {
+      throw new Error("Member not found in this mess.");
+    }
+
+    if (parsed.data.date === today) {
+      await tx
+        .update(messMembers)
+        .set(
+          parsed.data.mealType === "lunch"
+            ? { lunch: nextBool }
+            : { dinner: nextBool }
+        )
+        .where(eq(messMembers.id, targetMembership.id));
+    }
+
+    const [existing] = await tx
+      .select({
+        id: meals.id,
+        lunchCount: meals.lunchCount,
+        dinnerCount: meals.dinnerCount,
+      })
+      .from(meals)
+      .where(
+        and(
+          eq(meals.messId, parsed.data.messId),
+          eq(meals.userId, parsed.data.targetUserId),
+          eq(meals.date, parsed.data.date)
+        )
+      )
+      .limit(1);
+
+    const prevCount =
+      parsed.data.mealType === "lunch"
+        ? (existing?.lunchCount ?? 0)
+        : (existing?.dinnerCount ?? 0);
+    const nextCount = nextBool ? Math.max(prevCount, 1) : 0;
+
+    let mealId: string;
+    if (parsed.data.mealType === "lunch") {
+      const [upserted] = await tx
+        .insert(meals)
+        .values({
+          messId: parsed.data.messId,
+          userId: parsed.data.targetUserId,
+          date: parsed.data.date,
+          lunchCount: nextCount,
+          dinnerCount: existing?.dinnerCount ?? 0,
+          lunchUpdatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [meals.messId, meals.userId, meals.date],
+          set: {
+            lunchCount: nextCount,
+            lunchUpdatedAt: now,
+          },
+        })
+        .returning({ id: meals.id });
+      mealId = upserted.id;
+    } else {
+      const [upserted] = await tx
+        .insert(meals)
+        .values({
+          messId: parsed.data.messId,
+          userId: parsed.data.targetUserId,
+          date: parsed.data.date,
+          lunchCount: existing?.lunchCount ?? 0,
+          dinnerCount: nextCount,
+          dinnerUpdatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [meals.messId, meals.userId, meals.date],
+          set: {
+            dinnerCount: nextCount,
+            dinnerUpdatedAt: now,
+          },
+        })
+        .returning({ id: meals.id });
+      mealId = upserted.id;
+    }
+
+    await recordAuditLog(tx, {
+      messId: parsed.data.messId,
+      actorUserId: manager.id,
+      action: existing ? "UPDATE" : "CREATE",
+      targetTable: "meals",
+      targetId: mealId,
+      oldData: {
+        targetUserId: parsed.data.targetUserId,
+        targetName: targetMembership.userName,
+        date: parsed.data.date,
+        mealType: parsed.data.mealType,
+        count: prevCount,
+      },
+      newData: {
+        targetUserId: parsed.data.targetUserId,
+        targetName: targetMembership.userName,
+        date: parsed.data.date,
+        mealType: parsed.data.mealType,
+        count: nextCount,
+        switchOn: nextBool,
+      },
+      reason: "Manager toggled meal in daily log",
+    });
+  });
+
+  updateTag(messTags.meals(parsed.data.messId));
+  updateTag(messTags.members(parsed.data.messId));
+  updateTag(messTags.history(parsed.data.messId));
 }

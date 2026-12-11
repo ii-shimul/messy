@@ -10,6 +10,7 @@ import {
   deposits,
   meals,
   messMembers,
+  messes,
   notifications,
   shoppingList,
   users,
@@ -192,6 +193,20 @@ export async function POST(request: Request) {
         }
 
         const res = await db.transaction(async (tx) => {
+          if (membership.role !== "manager") {
+            const [messRow] = await tx
+              .select({ allowMemberMealToggle: messes.allowMemberMealToggle })
+              .from(messes)
+              .where(eq(messes.id, op.messId))
+              .limit(1);
+            if (!messRow?.allowMemberMealToggle) {
+              return {
+                status: "rejected" as const,
+                error: "Daily meal switches are managed by the mess manager.",
+              };
+            }
+          }
+
           const isOpen = await ensureOpenMonth(
             tx,
             op.messId,
@@ -359,6 +374,20 @@ export async function POST(request: Request) {
         }
 
         const res = await db.transaction(async (tx) => {
+          if (membership.role !== "manager") {
+            const [messRow] = await tx
+              .select({ allowMemberMealToggle: messes.allowMemberMealToggle })
+              .from(messes)
+              .where(eq(messes.id, op.messId))
+              .limit(1);
+            if (!messRow?.allowMemberMealToggle) {
+              return {
+                status: "rejected" as const,
+                error: "Meal edits are managed by the mess manager.",
+              };
+            }
+          }
+
           const [targetMember] = await tx
             .select({ id: messMembers.id, name: users.name })
             .from(messMembers)

@@ -14,6 +14,11 @@ import {
   formatMonthLabelLocale,
   toLocaleDigits,
 } from "@/lib/i18n/format";
+import { DailyMealLogPanel } from "./daily-meal-log";
+
+export type MealsTab = "log" | "sheet";
+
+const MEALS_TABS: MealsTab[] = ["log", "sheet"];
 
 export type SheetMember = {
   userId: string;
@@ -178,6 +183,7 @@ function MealCellEditor({
 const MealsGrid = memo(function MealsGrid({
   currentUserId,
   isManager,
+  allowMemberMealToggle,
   isClosed,
   today,
   dates,
@@ -191,6 +197,7 @@ const MealsGrid = memo(function MealsGrid({
 }: {
   currentUserId: string;
   isManager: boolean;
+  allowMemberMealToggle: boolean;
   isClosed: boolean;
   today: string;
   dates: string[];
@@ -238,7 +245,7 @@ const MealsGrid = memo(function MealsGrid({
             <tr key={member.userId}>
               <th className="sticky left-0 z-10 border-r border-[#1A1A1A] bg-[#FAF7F0] px-3 py-2 font-sans text-xs font-bold text-[#1A1A1A]">
                 <div className="truncate">{member.name}</div>
-                {member.status !== "active" ? (
+                {member.status === "inactive" ? (
                   <span className="text-[11px] font-medium uppercase text-[#6B6B6B]">
                     {formatMemberStatus(member.status, locale)}
                   </span>
@@ -251,7 +258,10 @@ const MealsGrid = memo(function MealsGrid({
                 const dn = cell?.dinnerCount ?? 0;
                 const editable =
                   !isClosed &&
-                  (isManager || (member.userId === currentUserId && d >= today));
+                  (isManager ||
+                    (allowMemberMealToggle &&
+                      member.userId === currentUserId &&
+                      d >= today));
                 const isSelected = selectedKey === key;
                 const cellText = cell
                   ? `${toLocaleDigits(l, locale)}/${toLocaleDigits(dn, locale)}`
@@ -330,6 +340,8 @@ export function MealsSheetClient({
   messId,
   currentUserId,
   role,
+  allowMemberMealToggle,
+  initialTab,
   today,
   month,
   prevMonth,
@@ -345,6 +357,8 @@ export function MealsSheetClient({
   messId: string;
   currentUserId: string;
   role: UserRole;
+  allowMemberMealToggle: boolean;
+  initialTab: MealsTab;
   today: string;
   month: string;
   monthLabel?: string;
@@ -360,9 +374,11 @@ export function MealsSheetClient({
 }) {
   const { locale, t } = useLocale();
   const [selected, setSelected] = useState<SelectedCell | null>(null);
+  const [activeTab, setActiveTab] = useState<MealsTab>(initialTab);
 
   const isClosed = monthStatus === "closed";
   const isManager = role === "manager";
+  const shownTab: MealsTab = isManager ? activeTab : "sheet";
   const handleSelectCell = useCallback((cell: SelectedCell) => {
     setSelected(cell);
   }, []);
@@ -371,6 +387,7 @@ export function MealsSheetClient({
   }, []);
 
   const selectedKey = selected ? `${selected.userId}:${selected.date}` : null;
+  const tabQuery = isManager ? `&tab=${shownTab}` : "";
 
   return (
     <div className="space-y-4">
@@ -391,13 +408,13 @@ export function MealsSheetClient({
             </span>
           ) : null}
           <Link
-            href={`/meals?month=${prevMonth}`}
+            href={`/meals?month=${prevMonth}${tabQuery}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
             {t.common.prev}
           </Link>
           <Link
-            href={`/meals?month=${nextMonth}`}
+            href={`/meals?month=${nextMonth}${tabQuery}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
             {t.common.next}
@@ -405,29 +422,77 @@ export function MealsSheetClient({
         </div>
       </section>
 
-      {selected ? (
-        <MealCellEditor
-          key={selectedKey}
-          messId={messId}
-          selected={selected}
-          onClose={handleCloseEditor}
-        />
+      {isManager ? (
+        <div
+          role="tablist"
+          aria-label={t.meals.sectionsAriaLabel}
+          className="grid grid-cols-2 border border-[#1A1A1A] bg-[#FAF7F0]"
+        >
+          {MEALS_TABS.map((tabKey, idx) => {
+            const isSelected = shownTab === tabKey;
+            return (
+              <button
+                key={tabKey}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(tabKey)}
+                className={`cursor-pointer px-2 py-2.5 text-[11px] font-bold tracking-[0.06em] uppercase transition-colors ${
+                  idx === 0 ? "border-r border-[#1A1A1A]" : ""
+                } ${
+                  isSelected
+                    ? "bg-[#C23A2A] text-[#FAF7F0]"
+                    : "bg-[#F3EEE3] text-[#1A1A1A] hover:bg-[#FAF7F0]"
+                }`}
+              >
+                {t.meals.tabs[tabKey]}
+              </button>
+            );
+          })}
+        </div>
       ) : null}
 
-      <MealsGrid
-        currentUserId={currentUserId}
-        isManager={isManager}
-        isClosed={isClosed}
-        today={today}
-        dates={dates}
-        members={members}
-        cellsByKey={cellsByKey}
-        dayTotals={dayTotals}
-        memberTotals={memberTotals}
-        grandTotal={grandTotal}
-        selectedKey={selectedKey}
-        onSelectCell={handleSelectCell}
-      />
+      {shownTab === "log" ? (
+        <DailyMealLogPanel
+          key={month}
+          messId={messId}
+          today={today}
+          dates={dates}
+          prevMonth={prevMonth}
+          nextMonth={nextMonth}
+          isClosed={isClosed}
+          allowMemberMealToggle={allowMemberMealToggle}
+          members={members}
+          cellsByKey={cellsByKey}
+        />
+      ) : (
+        <>
+          {selected ? (
+            <MealCellEditor
+              key={selectedKey}
+              messId={messId}
+              selected={selected}
+              onClose={handleCloseEditor}
+            />
+          ) : null}
+
+          <MealsGrid
+            currentUserId={currentUserId}
+            isManager={isManager}
+            allowMemberMealToggle={allowMemberMealToggle}
+            isClosed={isClosed}
+            today={today}
+            dates={dates}
+            members={members}
+            cellsByKey={cellsByKey}
+            dayTotals={dayTotals}
+            memberTotals={memberTotals}
+            grandTotal={grandTotal}
+            selectedKey={selectedKey}
+            onSelectCell={handleSelectCell}
+          />
+        </>
+      )}
     </div>
   );
 }

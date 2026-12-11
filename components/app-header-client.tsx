@@ -12,13 +12,11 @@ export function AppHeaderClient({
   role,
   userName,
   phoneLocal,
-  messCount,
 }: {
   messName: string;
   role: UserRole;
   userName: string;
   phoneLocal: string;
-  messCount: number;
 }) {
   const { locale, t } = useLocale();
 
@@ -40,15 +38,6 @@ export function AppHeaderClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/messes"
-            className="border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] transition-colors hover:bg-[#F3EEE3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A]"
-          >
-            {messCount > 1
-              ? `${t.header.switchMess} (${toLocaleDigits(messCount, locale)})`
-              : t.header.messes}
-          </Link>
-
           {role === "manager" ? (
             <Link
               href="/members"

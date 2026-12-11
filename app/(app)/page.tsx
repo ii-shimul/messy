@@ -107,6 +107,7 @@ async function DashboardContent() {
       messId={context.mess.id}
       userId={context.user.id}
       role={context.membership.role}
+      allowMemberMealToggle={context.mess.allowMemberMealToggle}
       today={today}
       todayShort={formatDhakaDateShort(today)}
       monthStatus={data.monthStatus}
