@@ -12,14 +12,21 @@ import {
   upsertMealCountAction,
   type MealActionState,
 } from "@/app/actions/meals";
+import { useLocale } from "@/components/language-provider";
 import type { UserRole } from "@/db/schema";
-import { formatPaisa } from "@/lib/money";
+import {
+  formatDateShortLocale,
+  formatDhakaTimeLocale,
+  formatMoney,
+  formatMonthStatus,
+  toLocaleDigits,
+} from "@/lib/i18n/format";
 import { enqueueOfflineOp } from "@/lib/offline-db";
 
 export type DashboardAlert = {
   id: string;
   message: string;
-  createdAtLabel: string;
+  createdAtIso: string;
 };
 
 type MealCountSnapshot = {
@@ -29,12 +36,7 @@ type MealCountSnapshot = {
   cookDinnerTotal: number;
 };
 
-const MEAL_PRESETS = [
-  { label: "0 (OFF)", val: "0" },
-  { label: "1 (Self)", val: "1" },
-  { label: "2 (+1 Guest)", val: "2" },
-  { label: "3 (+2 Guests)", val: "3" },
-] as const;
+const MEAL_PRESET_VALS = ["0", "1", "2", "3"] as const;
 
 function GuestMealEditor({
   messId,
@@ -49,6 +51,7 @@ function GuestMealEditor({
   today: string;
   isClosed: boolean;
 }) {
+  const { t } = useLocale();
   const [editorOpen, setEditorOpen] = useState(false);
   const [mealType, setMealType] = useState<"lunch" | "dinner">("lunch");
   const [countValue, setCountValue] = useState<string>("2");
@@ -63,7 +66,7 @@ function GuestMealEditor({
         const count = Math.max(0, Math.min(20, Number(fd.get("count")) || 0));
         const reason = String(fd.get("reason") ?? "").trim();
         if (reason.length < 2) {
-          return { error: "Please add a short reason (at least 2 characters)." };
+          return { error: t.dashboard.reasonError };
         }
         await enqueueOfflineOp(userId, {
           type: "meal_upsert",
@@ -86,7 +89,7 @@ function GuestMealEditor({
     <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
-          Guest Meals
+          {t.dashboard.guestMeals}
         </h2>
         <button
           type="button"
@@ -94,7 +97,7 @@ function GuestMealEditor({
           onClick={() => setEditorOpen((prev) => !prev)}
           className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-2 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-50"
         >
-          {editorOpen ? "Close" : "+ Guest"}
+          {editorOpen ? t.common.close : t.dashboard.addGuest}
         </button>
       </div>
 
@@ -112,7 +115,7 @@ function GuestMealEditor({
                 htmlFor="guest-date"
                 className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
-                Date
+                {t.dashboard.date}
               </label>
               <input
                 id="guest-date"
@@ -130,7 +133,7 @@ function GuestMealEditor({
                 htmlFor="guest-meal-type"
                 className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
-                Meal
+                {t.dashboard.meal}
               </label>
               <select
                 id="guest-meal-type"
@@ -141,8 +144,8 @@ function GuestMealEditor({
                 }
                 className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C23A2A]"
               >
-                <option value="lunch">Lunch</option>
-                <option value="dinner">Dinner</option>
+                <option value="lunch">{t.dashboard.lunch}</option>
+                <option value="dinner">{t.dashboard.dinner}</option>
               </select>
             </div>
 
@@ -151,7 +154,7 @@ function GuestMealEditor({
                 htmlFor="guest-count"
                 className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
-                Total Count
+                {t.dashboard.totalCount}
               </label>
               <input
                 id="guest-count"
@@ -168,14 +171,14 @@ function GuestMealEditor({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {MEAL_PRESETS.map((preset) => (
+            {MEAL_PRESET_VALS.map((val) => (
               <button
-                key={preset.val}
+                key={val}
                 type="button"
-                onClick={() => setCountValue(preset.val)}
+                onClick={() => setCountValue(val)}
                 className="cursor-pointer border border-[#D6CFC0] bg-[#F3EEE3] px-2.5 py-1 font-mono text-xs font-bold text-[#1A1A1A] hover:border-[#1A1A1A]"
               >
-                {preset.label}
+                {t.dashboard.presets[val]}
               </button>
             ))}
           </div>
@@ -185,7 +188,7 @@ function GuestMealEditor({
               htmlFor="guest-reason"
               className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
             >
-              Reason (logged to audit trail)
+              {t.dashboard.reasonLabel}
             </label>
             <input
               id="guest-reason"
@@ -193,7 +196,7 @@ function GuestMealEditor({
               type="text"
               required
               minLength={2}
-              placeholder="Example: 1 guest visiting for lunch"
+              placeholder={t.dashboard.reasonPlaceholder}
               className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C23A2A]"
             />
           </div>
@@ -209,9 +212,7 @@ function GuestMealEditor({
 
           {state?.ok ? (
             <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
-              {offlineSaved
-                ? "Saved offline. Will sync when back online."
-                : "Meal count saved and logged."}
+              {offlineSaved ? t.dashboard.savedOffline : t.dashboard.savedOnline}
             </p>
           ) : null}
 
@@ -220,7 +221,7 @@ function GuestMealEditor({
             disabled={saving}
             className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] transition-colors hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-60 sm:w-auto"
           >
-            {saving ? "Saving..." : "Save Meal Count"}
+            {saving ? t.common.saving : t.dashboard.saveMealCount}
           </button>
         </form>
       ) : null}
@@ -233,7 +234,6 @@ export function DashboardClient({
   userId,
   role,
   today,
-  todayShort,
   monthStatus,
   cookLunchTotal,
   cookDinnerTotal,
@@ -253,7 +253,7 @@ export function DashboardClient({
   userId: string;
   role: UserRole;
   today: string;
-  todayShort: string;
+  todayShort?: string;
   monthStatus: "open" | "closed";
   cookLunchTotal: number;
   cookDinnerTotal: number;
@@ -269,6 +269,7 @@ export function DashboardClient({
   myMealBalancePaisa: number;
   myNetPayablePaisa: number;
 }) {
+  const { locale, t } = useLocale();
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [offlineDelta, setOfflineDelta] = useState<{
     lunch?: number;
@@ -329,6 +330,7 @@ export function DashboardClient({
   const isClosed = monthStatus === "closed";
   const cookTotal =
     optimisticMeals.cookLunchTotal + optimisticMeals.cookDinnerTotal;
+  const todayLabel = formatDateShortLocale(today, locale);
 
   function handleToggle(mealType: "lunch" | "dinner") {
     if (isClosed || isToggling) return;
@@ -361,7 +363,7 @@ export function DashboardClient({
             [mealType]: nextCount,
           }));
         } catch {
-          setToggleError("Could not save offline change.");
+          setToggleError(t.dashboard.offlineToggleError);
         }
         return;
       }
@@ -371,9 +373,7 @@ export function DashboardClient({
         setOfflineDelta({});
       } catch (err) {
         setToggleError(
-          err instanceof Error
-            ? err.message
-            : "Could not update meal switch. Try again."
+          err instanceof Error ? err.message : t.dashboard.toggleError
         );
       }
     });
@@ -382,58 +382,60 @@ export function DashboardClient({
   return (
     <div className="space-y-5">
       <section
-        aria-label="Today's mess summary"
+        aria-label={t.dashboard.summaryAriaLabel}
         className="grid grid-cols-3 border border-[#1A1A1A] bg-[#1A1A1A] text-[#FAF7F0]"
       >
         <div className="border-r border-[#FAF7F0]/25 px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            COOK TODAY
+            {t.dashboard.cookToday}
           </div>
           <div className="mt-1 font-mono text-lg font-bold tabular-nums">
-            {cookTotal} MEALS
+            {toLocaleDigits(cookTotal, locale)} {t.dashboard.mealsUnit}
           </div>
           <div className="font-mono text-[11px] text-[#D6CFC0] tabular-nums">
-            L:{optimisticMeals.cookLunchTotal} · D:
-            {optimisticMeals.cookDinnerTotal}
+            {t.dashboard.lunchShort}:
+            {toLocaleDigits(optimisticMeals.cookLunchTotal, locale)} ·{" "}
+            {t.dashboard.dinnerShort}:
+            {toLocaleDigits(optimisticMeals.cookDinnerTotal, locale)}
           </div>
         </div>
 
         <div className="border-r border-[#FAF7F0]/25 px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            SHOPPER
+            {t.dashboard.shopper}
           </div>
           <div className="mt-1 truncate font-mono text-base font-bold">
-            {todayShopperName ?? "Unassigned"}
+            {todayShopperName ?? t.dashboard.unassigned}
           </div>
         </div>
 
         <div className="px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            MONTH
+            {t.dashboard.month}
           </div>
           <div className="mt-1 font-mono text-base font-bold uppercase">
-            {monthStatus}
+            {formatMonthStatus(monthStatus, locale)}
           </div>
           <div className="font-mono text-[11px] text-[#D6CFC0] tabular-nums">
-            {today.slice(0, 7)}
+            {toLocaleDigits(today.slice(0, 7), locale)}
           </div>
         </div>
       </section>
 
       {recentAlerts.length > 0 ? (
         <section
-          aria-label="Unread edit alerts"
+          aria-label={t.dashboard.alertsAriaLabel}
           className="border border-[#C23A2A] bg-[#F9ECEA] p-4"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
-              Member Meal Alerts ({unreadCount})
+              {t.dashboard.memberMealAlerts} ({toLocaleDigits(unreadCount, locale)})
             </h2>
             <Link
               href="/history"
               className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#C23A2A] underline underline-offset-4 hover:text-[#1A1A1A]"
             >
-              View All
+              {t.dashboard.viewAll}
             </Link>
           </div>
           <ul className="mt-2.5 space-y-1.5 text-sm text-[#1A1A1A]">
@@ -444,7 +446,7 @@ export function DashboardClient({
               >
                 <span>{alert.message}</span>
                 <span className="shrink-0 font-mono text-[11px] text-[#6B6B6B] tabular-nums">
-                  {alert.createdAtLabel}
+                  {formatDhakaTimeLocale(alert.createdAtIso, locale)}
                 </span>
               </li>
             ))}
@@ -455,11 +457,11 @@ export function DashboardClient({
       <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
         <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-3">
           <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-            Today&apos;s Meals ({todayShort})
+            {t.dashboard.todaysMeals} ({todayLabel})
           </h2>
           {isClosed ? (
             <span className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
-              CLOSED
+              {t.common.closed}
             </span>
           ) : null}
         </div>
@@ -476,9 +478,12 @@ export function DashboardClient({
         <div className="divide-y divide-[#D6CFC0]">
           <div className="flex items-center justify-between gap-3 px-4 py-3.5">
             <div>
-              <div className="text-[15px] font-bold text-[#1A1A1A]">Lunch</div>
+              <div className="text-[15px] font-bold text-[#1A1A1A]">
+                {t.dashboard.lunch}
+              </div>
               <div className="mt-0.5 font-mono text-xs text-[#6B6B6B]">
-                Auto-switch: {lunchSwitch ? "ON" : "OFF"}
+                {t.dashboard.autoSwitch}:{" "}
+                {lunchSwitch ? t.dashboard.on : t.dashboard.off}
               </div>
             </div>
             <button
@@ -492,18 +497,21 @@ export function DashboardClient({
               }`}
             >
               {optimisticMeals.myLunchCount > 1
-                ? `ON · ${optimisticMeals.myLunchCount}`
+                ? `${t.dashboard.on} · ${toLocaleDigits(optimisticMeals.myLunchCount, locale)}`
                 : optimisticMeals.myLunchCount === 1
-                  ? "ON"
-                  : "OFF"}
+                  ? t.dashboard.on
+                  : t.dashboard.off}
             </button>
           </div>
 
           <div className="flex items-center justify-between gap-3 px-4 py-3.5">
             <div>
-              <div className="text-[15px] font-bold text-[#1A1A1A]">Dinner</div>
+              <div className="text-[15px] font-bold text-[#1A1A1A]">
+                {t.dashboard.dinner}
+              </div>
               <div className="mt-0.5 font-mono text-xs text-[#6B6B6B]">
-                Auto-switch: {dinnerSwitch ? "ON" : "OFF"}
+                {t.dashboard.autoSwitch}:{" "}
+                {dinnerSwitch ? t.dashboard.on : t.dashboard.off}
               </div>
             </div>
             <button
@@ -517,10 +525,10 @@ export function DashboardClient({
               }`}
             >
               {optimisticMeals.myDinnerCount > 1
-                ? `ON · ${optimisticMeals.myDinnerCount}`
+                ? `${t.dashboard.on} · ${toLocaleDigits(optimisticMeals.myDinnerCount, locale)}`
                 : optimisticMeals.myDinnerCount === 1
-                  ? "ON"
-                  : "OFF"}
+                  ? t.dashboard.on
+                  : t.dashboard.off}
             </button>
           </div>
         </div>
@@ -535,67 +543,67 @@ export function DashboardClient({
       />
 
       <section
-        aria-label="Monthly ledger snapshot"
+        aria-label={t.dashboard.ledgerAriaLabel}
         className="border border-[#1A1A1A] bg-[#FAF7F0] p-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6CFC0] px-4 py-2.5">
           <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
-            Monthly Ledger Snapshot
+            {t.dashboard.monthlyLedgerSnapshot}
           </h2>
           <Link
             href="/money"
             className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#C23A2A] underline underline-offset-4 hover:text-[#1A1A1A]"
           >
-            Details
+            {t.dashboard.details}
           </Link>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="border border-[#D6CFC0] bg-[#F3EEE3] p-2.5">
             <div className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#6B6B6B]">
-              CASH-IN-HAND
+              {t.dashboard.cashInHand}
             </div>
             <div
               className={`mt-1 font-mono text-sm font-bold tabular-nums ${
                 cashInHandPaisa >= 0 ? "text-[#2B6A45]" : "text-[#C23A2A]"
               }`}
             >
-              {formatPaisa(cashInHandPaisa)}
+              {formatMoney(cashInHandPaisa, locale)}
             </div>
           </div>
 
           <div className="border border-[#D6CFC0] bg-[#F3EEE3] p-2.5">
             <div className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#6B6B6B]">
-              MEAL RATE
+              {t.dashboard.mealRate}
             </div>
             <div className="mt-1 font-mono text-sm font-bold text-[#1A1A1A] tabular-nums">
-              {formatPaisa(mealRatePaisa)}
+              {formatMoney(mealRatePaisa, locale)}
             </div>
           </div>
 
           <div className="border border-[#D6CFC0] bg-[#F3EEE3] p-2.5">
             <div className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#6B6B6B]">
-              YOUR MEAL BAL
+              {t.dashboard.yourMealBal}
             </div>
             <div
               className={`mt-1 font-mono text-sm font-bold tabular-nums ${
                 myMealBalancePaisa >= 0 ? "text-[#2B6A45]" : "text-[#C23A2A]"
               }`}
             >
-              {formatPaisa(myMealBalancePaisa, { signed: true })}
+              {formatMoney(myMealBalancePaisa, locale, { signed: true })}
             </div>
           </div>
 
           <div className="border border-[#D6CFC0] bg-[#F3EEE3] p-2.5">
             <div className="text-[11px] font-bold tracking-[0.06em] uppercase text-[#6B6B6B]">
-              NET PAYABLE
+              {t.dashboard.netPayable}
             </div>
             <div
               className={`mt-1 font-mono text-sm font-bold tabular-nums ${
                 myNetPayablePaisa > 0 ? "text-[#C23A2A]" : "text-[#2B6A45]"
               }`}
             >
-              {formatPaisa(myNetPayablePaisa, { signed: true })}
+              {formatMoney(myNetPayablePaisa, locale, { signed: true })}
             </div>
           </div>
         </div>

@@ -3,17 +3,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { toLocaleDigits } from "@/lib/i18n/format";
+import { useLocale } from "./language-provider";
+
+type NavKey = "home" | "meals" | "bazar" | "money" | "history";
 
 type NavItem = {
   href: string;
-  label: string;
+  key: NavKey;
   icon: ReactNode;
 };
 
 const NAV_ITEMS: NavItem[] = [
   {
     href: "/",
-    label: "HOME",
+    key: "home",
     icon: (
       <svg
         width="16"
@@ -31,7 +35,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/meals",
-    label: "MEALS",
+    key: "meals",
     icon: (
       <svg
         width="16"
@@ -49,7 +53,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/bazar",
-    label: "BAZAR",
+    key: "bazar",
     icon: (
       <svg
         width="16"
@@ -67,7 +71,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/money",
-    label: "MONEY",
+    key: "money",
     icon: (
       <svg
         width="16"
@@ -85,7 +89,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/history",
-    label: "HISTORY",
+    key: "history",
     icon: (
       <svg
         width="16"
@@ -104,10 +108,11 @@ const NAV_ITEMS: NavItem[] = [
 
 export function BottomNav({ unreadCount = 0 }: { unreadCount?: number }) {
   const pathname = usePathname();
+  const { locale, t } = useLocale();
 
   return (
     <nav
-      aria-label="Primary navigation"
+      aria-label={t.nav.ariaLabel}
       className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#1A1A1A] bg-[#FAF7F0]"
     >
       <div className="mx-auto grid max-w-2xl grid-cols-5">
@@ -132,13 +137,13 @@ export function BottomNav({ unreadCount = 0 }: { unreadCount?: number }) {
               }`}
             >
               {item.icon}
-              <span>{item.label}</span>
+              <span>{t.nav[item.key]}</span>
               {item.href === "/history" && unreadCount > 0 ? (
                 <span
-                  aria-label={`${unreadCount} unread alerts`}
+                  aria-label={`${toLocaleDigits(unreadCount, locale)} ${t.nav.unreadAlertsSuffix}`}
                   className="absolute top-1.5 right-2 bg-[#C23A2A] px-1 font-mono text-[11px] leading-tight font-bold text-[#FAF7F0] tabular-nums"
                 >
-                  {unreadCount}
+                  {toLocaleDigits(unreadCount, locale)}
                 </span>
               ) : null}
             </Link>

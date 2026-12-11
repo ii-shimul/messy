@@ -122,6 +122,7 @@ async function MealsSheetContent({
       currentUserId={context.user.id}
       role={context.membership.role}
       today={today}
+      month={sheet.monthInfo.month}
       monthLabel={sheet.monthInfo.label}
       prevMonth={sheet.monthInfo.prevMonth}
       nextMonth={sheet.monthInfo.nextMonth}

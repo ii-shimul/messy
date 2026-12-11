@@ -1,13 +1,45 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import {
   createMessAction,
   switchMessAction,
   type CreateMessState,
 } from "@/app/actions/messes";
+import { useLocale } from "@/components/language-provider";
+import { LanguageToggle } from "@/components/language-toggle";
+import { LogoutButton } from "@/components/logout-button";
 import { useOnlineStatus } from "@/components/pwa-runtime";
 import type { MessMembershipSummary } from "@/lib/auth";
+import { formatRole, toLocaleDigits } from "@/lib/i18n/format";
+
+export function MessesHeader() {
+  const { t } = useLocale();
+
+  return (
+    <header className="border-t-2 border-b border-[#1A1A1A] bg-[#FAF7F0]">
+      <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 px-4 py-4">
+        <div>
+          <h1 className="font-serif text-xl font-bold text-[#1A1A1A]">
+            {t.messes.heading}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/"
+            className="border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
+          >
+            {t.common.backToDashboard}
+          </Link>
+          <LanguageToggle />
+          <LogoutButton />
+        </div>
+      </div>
+    </header>
+  );
+}
 
 export function MessesClient({
   activeMessId,
@@ -16,6 +48,7 @@ export function MessesClient({
   activeMessId: string | null;
   messes: MessMembershipSummary[];
 }) {
+  const { locale, t } = useLocale();
   const isOnline = useOnlineStatus();
   const [state, createAction, creating] = useActionState<
     CreateMessState,
@@ -26,14 +59,11 @@ export function MessesClient({
     <div className="space-y-6">
       <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-5">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Your Messes ({messes.length})
+          {t.messes.yourMesses} ({toLocaleDigits(messes.length, locale)})
         </h2>
 
         {messes.length === 0 ? (
-          <p className="mt-2 text-sm text-[#6B6B6B]">
-            You are not an active member of any mess yet. Create a new mess
-            below or ask a manager for a WhatsApp invite link.
-          </p>
+          <p className="mt-2 text-sm text-[#6B6B6B]">{t.messes.empty}</p>
         ) : (
           <ul className="mt-4 divide-y divide-[#D6CFC0]">
             {messes.map((mess) => {
@@ -49,11 +79,11 @@ export function MessesClient({
                         {mess.messName}
                       </span>
                       <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1A1A1A]">
-                        {mess.role}
+                        {formatRole(mess.role, locale)}
                       </span>
                       {isActive ? (
                         <span className="border border-[#2B6A45] bg-[#EAF3ED] px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#2B6A45]">
-                          Active
+                          {t.messes.activeBadge}
                         </span>
                       ) : null}
                     </div>
@@ -67,7 +97,7 @@ export function MessesClient({
                         disabled={!isOnline}
                         className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] transition-colors hover:bg-[#F3EEE3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-50"
                       >
-                        Switch
+                        {t.messes.switchBtn}
                       </button>
                     </form>
                   ) : null}
@@ -80,7 +110,7 @@ export function MessesClient({
 
       <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-5">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Create New Mess
+          {t.messes.createNewMess}
         </h2>
 
         <form action={createAction} className="mt-4 space-y-3">
@@ -89,7 +119,7 @@ export function MessesClient({
               htmlFor="new-mess-name"
               className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
             >
-              Mess Name
+              {t.messes.messName}
             </label>
             <input
               id="new-mess-name"
@@ -97,7 +127,7 @@ export function MessesClient({
               type="text"
               required
               minLength={2}
-              placeholder="Dhanmondi Flat 4B"
+              placeholder={t.messes.messNamePlaceholder}
               className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C23A2A]"
             />
           </div>
@@ -116,7 +146,11 @@ export function MessesClient({
             disabled={creating || !isOnline}
             className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] transition-colors hover:border-[#1A1A1A] hover:bg-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-60 sm:w-auto"
           >
-            {!isOnline ? "Offline" : creating ? "Creating..." : "Create Mess"}
+            {!isOnline
+              ? t.common.offline
+              : creating
+                ? t.messes.creating
+                : t.messes.createMess}
           </button>
         </form>
       </section>

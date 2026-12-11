@@ -1,12 +1,20 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { markNotificationsReadAction } from "@/app/actions/meals";
 import {
   transferManagerRoleAction,
   type TransferManagerState,
 } from "@/app/actions/members";
 import { closeMonthAction, type MonthActionState } from "@/app/actions/months";
+import { useLocale } from "@/components/language-provider";
+import { PushToggle } from "@/components/push-toggle";
 import { useOnlineStatus } from "@/components/pwa-runtime";
+import {
+  formatAuditAction,
+  formatDhakaDateTimeLocale,
+  toLocaleDigits,
+} from "@/lib/i18n/format";
 
 export type ClosedMonthSummary = {
   month: string;
@@ -18,25 +26,35 @@ export type TransferCandidate = {
   name: string;
 };
 
+export type NotificationEntry = {
+  id: string;
+  message: string;
+  isRead: boolean;
+  createdAtIso: string;
+};
+
 export type AuditLogEntry = {
   id: string;
   actorName: string;
   action: "CREATE" | "UPDATE" | "DELETE";
   targetTable: string;
   reason: string | null;
-  summary: string;
-  createdAtLabel: string;
+  summary: {
+    en: string;
+    bn: string;
+  };
+  createdAtIso: string;
 };
 
 type AuditFilter = "all" | "meals" | "bazar" | "money" | "members" | "months";
 
-const FILTER_TABS: ReadonlyArray<{ id: AuditFilter; label: string }> = [
-  { id: "all", label: "ALL" },
-  { id: "meals", label: "MEALS" },
-  { id: "bazar", label: "BAZAR" },
-  { id: "money", label: "MONEY" },
-  { id: "members", label: "MEMBERS" },
-  { id: "months", label: "MONTHS" },
+const FILTER_KEYS: readonly AuditFilter[] = [
+  "all",
+  "meals",
+  "bazar",
+  "money",
+  "members",
+  "months",
 ];
 
 function matchesAuditFilter(targetTable: string, filter: AuditFilter): boolean {
@@ -58,6 +76,82 @@ function matchesAuditFilter(targetTable: string, filter: AuditFilter): boolean {
   return targetTable === "months";
 }
 
+export function PushAlertsCard() {
+  const { t } = useLocale();
+
+  return (
+    <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-4">
+      <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
+        {t.history.pushAlertsTitle}
+      </h2>
+      <p className="mt-1 text-xs text-[#6B6B6B]">{t.history.pushAlertsDesc}</p>
+      <div className="mt-3">
+        <PushToggle />
+      </div>
+    </section>
+  );
+}
+
+export function NotificationsCard({
+  messId,
+  unreadCount,
+  alerts,
+}: {
+  messId: string;
+  unreadCount: number;
+  alerts: NotificationEntry[];
+}) {
+  const { locale, t } = useLocale();
+
+  return (
+    <section className="border border-[#D6CFC0] bg-[#FAF7F0]">
+      <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-3">
+        <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
+          {t.history.notificationsTitle} ({toLocaleDigits(unreadCount, locale)}{" "}
+          {t.history.unreadSuffix})
+        </h2>
+        {unreadCount > 0 ? (
+          <form action={markNotificationsReadAction}>
+            <input type="hidden" name="messId" value={messId} />
+            <button
+              type="submit"
+              className="cursor-pointer border border-[#1A1A1A] bg-[#F3EEE3] px-2.5 py-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-[#FAF7F0]"
+            >
+              {t.history.markAllRead}
+            </button>
+          </form>
+        ) : null}
+      </div>
+
+      {alerts.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-[#6B6B6B]">
+          {t.history.noNotifications}
+        </p>
+      ) : (
+        <ul className="divide-y divide-[#D6CFC0]">
+          {alerts.map((alert) => (
+            <li
+              key={alert.id}
+              className={`cv-auto px-4 py-3 text-sm ${
+                alert.isRead ? "bg-[#FAF7F0]" : "bg-[#F9ECEA]"
+              }`}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-medium text-[#1A1A1A]">
+                  {alert.message}
+                </span>
+                <span className="shrink-0 font-mono text-[11px] text-[#6B6B6B] tabular-nums">
+                  {formatDhakaDateTimeLocale(alert.createdAtIso, locale)}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function CloseMonthForm({
   messId,
   currentMonth,
@@ -67,6 +161,7 @@ function CloseMonthForm({
   currentMonth: string;
   isOnline: boolean;
 }) {
+  const { t } = useLocale();
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
   const [state, formAction, pending] = useActionState<MonthActionState, FormData>(
@@ -94,7 +189,7 @@ function CloseMonthForm({
             htmlFor="close-month-input"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Month
+            {t.history.monthLabel}
           </label>
           <input
             id="close-month-input"
@@ -111,7 +206,7 @@ function CloseMonthForm({
             htmlFor="close-month-password"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Your Password
+            {t.history.yourPassword}
           </label>
           <input
             id="close-month-password"
@@ -121,7 +216,7 @@ function CloseMonthForm({
             onChange={(e) => setPassword(e.target.value)}
             required
             autoComplete="current-password"
-            placeholder="Confirm password"
+            placeholder={t.history.confirmPasswordPlaceholder}
             className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
           />
         </div>
@@ -132,7 +227,7 @@ function CloseMonthForm({
           htmlFor="close-month-reason"
           className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
         >
-          Note (optional)
+          {t.history.noteOptional}
         </label>
         <input
           id="close-month-reason"
@@ -140,7 +235,7 @@ function CloseMonthForm({
           type="text"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Example: All balances settled"
+          placeholder={t.history.closeReasonPlaceholder}
           className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
         />
       </div>
@@ -166,10 +261,10 @@ function CloseMonthForm({
         className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50 sm:w-auto"
       >
         {!isOnline
-          ? "Connect to Close Month"
+          ? t.history.connectToClose
           : pending
-            ? "Closing..."
-            : "Confirm Close Month"}
+            ? t.history.closing
+            : t.history.confirmCloseMonth}
       </button>
     </form>
   );
@@ -184,6 +279,7 @@ function TransferManagerForm({
   candidates: TransferCandidate[];
   isOnline: boolean;
 }) {
+  const { t } = useLocale();
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
   const [state, formAction, pending] = useActionState<
@@ -201,7 +297,7 @@ function TransferManagerForm({
   if (candidates.length === 0) {
     return (
       <p className="mt-3 border-t border-[#D6CFC0] pt-3 text-xs text-[#6B6B6B]">
-        No other active members available to transfer Manager role.
+        {t.history.noCandidates}
       </p>
     );
   }
@@ -219,7 +315,7 @@ function TransferManagerForm({
             htmlFor="transfer-target"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            New Manager
+            {t.history.newManager}
           </label>
           <select
             id="transfer-target"
@@ -240,7 +336,7 @@ function TransferManagerForm({
             htmlFor="transfer-password"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Your Password
+            {t.history.yourPassword}
           </label>
           <input
             id="transfer-password"
@@ -250,7 +346,7 @@ function TransferManagerForm({
             onChange={(e) => setPassword(e.target.value)}
             required
             autoComplete="current-password"
-            placeholder="Confirm password"
+            placeholder={t.history.confirmPasswordPlaceholder}
             className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
           />
         </div>
@@ -261,7 +357,7 @@ function TransferManagerForm({
           htmlFor="transfer-reason"
           className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
         >
-          Reason (optional)
+          {t.history.reasonOptional}
         </label>
         <input
           id="transfer-reason"
@@ -269,7 +365,7 @@ function TransferManagerForm({
           type="text"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Example: Monthly rotation"
+          placeholder={t.history.transferReasonPlaceholder}
           className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
         />
       </div>
@@ -295,10 +391,10 @@ function TransferManagerForm({
         className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50 sm:w-auto"
       >
         {!isOnline
-          ? "Connect to Transfer Role"
+          ? t.history.connectToTransfer
           : pending
-            ? "Transferring..."
-            : "Transfer Role"}
+            ? t.history.transferring
+            : t.history.transferRole}
       </button>
     </form>
   );
@@ -315,6 +411,7 @@ export function ManagerGovernancePanel({
   closedMonths: ClosedMonthSummary[];
   candidates: TransferCandidate[];
 }) {
+  const { locale, t } = useLocale();
   const isOnline = useOnlineStatus();
   const [openPanel, setOpenPanel] = useState<"close" | "transfer" | null>(null);
 
@@ -322,7 +419,7 @@ export function ManagerGovernancePanel({
     <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Month &amp; Role
+          {t.history.monthAndRole}
         </h2>
         <div className="flex flex-wrap gap-2">
           <button
@@ -336,7 +433,9 @@ export function ManagerGovernancePanel({
                 : "border-[#1A1A1A] bg-[#FAF7F0] text-[#1A1A1A] hover:bg-[#F3EEE3]"
             }`}
           >
-            {openPanel === "close" ? "Hide Close Month" : "Close Month"}
+            {openPanel === "close"
+              ? t.history.hideCloseMonth
+              : t.history.closeMonth}
           </button>
 
           <button
@@ -350,7 +449,9 @@ export function ManagerGovernancePanel({
                 : "border-[#1A1A1A] bg-[#FAF7F0] text-[#1A1A1A] hover:bg-[#F3EEE3]"
             }`}
           >
-            {openPanel === "transfer" ? "Hide Transfer" : "Transfer Manager"}
+            {openPanel === "transfer"
+              ? t.history.hideTransfer
+              : t.history.transferManager}
           </button>
         </div>
       </div>
@@ -362,7 +463,7 @@ export function ManagerGovernancePanel({
               key={cm.month}
               className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-0.5 font-mono text-[11px] font-bold text-[#C23A2A] tabular-nums"
             >
-              {cm.month} CLOSED
+              {toLocaleDigits(cm.month, locale)} {t.common.closed}
               {cm.closedByName ? ` · ${cm.closedByName}` : ""}
             </span>
           ))}
@@ -389,6 +490,7 @@ export function ManagerGovernancePanel({
 }
 
 export function AuditLogFeed({ logs }: { logs: AuditLogEntry[] }) {
+  const { locale, t } = useLocale();
   const [filter, setFilter] = useState<AuditFilter>("all");
   const visibleLogs =
     filter === "all"
@@ -399,31 +501,31 @@ export function AuditLogFeed({ logs }: { logs: AuditLogEntry[] }) {
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
       <div className="border-b border-[#D6CFC0] px-4 py-3">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Audit Log
+          {t.history.auditLog}
         </h2>
       </div>
 
       <div
         role="tablist"
-        aria-label="Filter audit entries"
+        aria-label={t.history.filterAriaLabel}
         className="grid grid-cols-3 border-b border-[#1A1A1A] bg-[#F3EEE3] sm:grid-cols-6"
       >
-        {FILTER_TABS.map((tab) => {
-          const active = filter === tab.id;
+        {FILTER_KEYS.map((key) => {
+          const active = filter === key;
           return (
             <button
-              key={tab.id}
+              key={key}
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setFilter(tab.id)}
+              onClick={() => setFilter(key)}
               className={`cursor-pointer border-r border-b border-[#D6CFC0] px-2 py-2 text-[11px] font-bold tracking-[0.06em] uppercase transition-colors sm:border-b-0 ${
                 active
                   ? "bg-[#C23A2A] text-[#FAF7F0]"
                   : "bg-[#F3EEE3] text-[#1A1A1A] hover:bg-[#FAF7F0]"
               }`}
             >
-              {tab.label}
+              {t.history.filters[key]}
             </button>
           );
         })}
@@ -431,7 +533,7 @@ export function AuditLogFeed({ logs }: { logs: AuditLogEntry[] }) {
 
       {visibleLogs.length === 0 ? (
         <p className="px-4 py-4 text-sm text-[#6B6B6B]">
-          No matching audit entries.
+          {t.history.noAuditMatches}
         </p>
       ) : (
         <ul className="divide-y divide-[#D6CFC0]">
@@ -440,22 +542,22 @@ export function AuditLogFeed({ logs }: { logs: AuditLogEntry[] }) {
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase text-[#1A1A1A]">
-                    {log.action}
+                    {formatAuditAction(log.action, locale)}
                   </span>
                   <span className="font-bold text-[#1A1A1A]">
                     {log.actorName}
                   </span>
                   <span className="font-mono text-xs text-[#1A1A1A]">
-                    {log.summary}
+                    {log.summary[locale]}
                   </span>
                 </div>
                 <span className="font-mono text-[11px] text-[#6B6B6B] tabular-nums">
-                  {log.createdAtLabel}
+                  {formatDhakaDateTimeLocale(log.createdAtIso, locale)}
                 </span>
               </div>
               {log.reason ? (
                 <p className="mt-1 text-xs text-[#6B6B6B]">
-                  Reason: {log.reason}
+                  {t.history.reasonPrefix} {log.reason}
                 </p>
               ) : null}
             </li>

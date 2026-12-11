@@ -1,15 +1,21 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { useOnlineStatus } from "@/components/pwa-runtime";
 import {
   createMemberInviteAction,
   reissueInviteAction,
   setMemberStatusAction,
   type CreateInviteState,
 } from "@/app/actions/members";
-import { buildWhatsAppInviteUrl, formatBdPhoneLocal } from "@/lib/phone";
+import { useLocale } from "@/components/language-provider";
+import { useOnlineStatus } from "@/components/pwa-runtime";
 import type { MemberStatus, UserRole } from "@/db/schema";
+import {
+  formatMemberStatus,
+  formatRole,
+  toLocaleDigits,
+} from "@/lib/i18n/format";
+import { buildWhatsAppInviteUrl, formatBdPhoneLocal } from "@/lib/phone";
 
 export type MemberSummary = {
   memberId: string;
@@ -33,6 +39,7 @@ export function MembersClient({
   origin: string;
   members: MemberSummary[];
 }) {
+  const { locale, t } = useLocale();
   const isOnline = useOnlineStatus();
   const [state, createAction, creating] = useActionState<
     CreateInviteState,
@@ -65,7 +72,7 @@ export function MembersClient({
     <div className="space-y-6">
       <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-5">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Invite Roommate
+          {t.members.inviteRoommate}
         </h2>
 
         <form action={createAction} className="mt-4 space-y-3">
@@ -77,7 +84,7 @@ export function MembersClient({
                 htmlFor="member-name"
                 className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
-                Name
+                {t.members.name}
               </label>
               <input
                 id="member-name"
@@ -85,7 +92,7 @@ export function MembersClient({
                 type="text"
                 required
                 minLength={2}
-                placeholder="Karim"
+                placeholder={t.members.namePlaceholder}
                 className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#C23A2A]"
               />
             </div>
@@ -95,7 +102,7 @@ export function MembersClient({
                 htmlFor="member-phone"
                 className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
-                Bangladesh Phone
+                {t.members.phone}
               </label>
               <input
                 id="member-phone"
@@ -124,19 +131,21 @@ export function MembersClient({
             className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] transition-colors hover:border-[#1A1A1A] hover:bg-[#1A1A1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C23A2A] disabled:opacity-60 sm:w-auto"
           >
             {!isOnline
-              ? "Offline"
+              ? t.common.offline
               : creating
-                ? "Creating invite..."
-                : "Create Invite"}
+                ? t.members.creatingInvite
+                : t.members.createInvite}
           </button>
         </form>
 
         {state?.created && createdInviteUrl && createdWhatsappUrl ? (
           <div className="mt-4 border border-[#2B6A45] bg-[#EAF3ED] p-3.5 text-sm">
             <p className="font-bold text-[#2B6A45]">
-              Invite ready for {state.created.name} (
-              {formatBdPhoneLocal(state.created.phone)})
-              {state.created.isExistingUser ? " · Existing messy user" : ""}
+              {t.members.inviteReadyFor} {state.created.name} (
+              {toLocaleDigits(formatBdPhoneLocal(state.created.phone), locale)})
+              {state.created.isExistingUser
+                ? ` · ${t.members.existingUserSuffix}`
+                : ""}
             </p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <a
@@ -145,14 +154,16 @@ export function MembersClient({
                 rel="noopener noreferrer"
                 className="border border-[#2B6A45] bg-[#2B6A45] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#FAF7F0] hover:bg-[#1A1A1A] hover:border-[#1A1A1A]"
               >
-                Send on WhatsApp
+                {t.members.sendOnWhatsApp}
               </a>
               <button
                 type="button"
                 onClick={() => handleCopy("new", createdInviteUrl)}
                 className="cursor-pointer border border-[#2B6A45] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#2B6A45] hover:bg-[#F3EEE3]"
               >
-                {copiedId === "new" ? "Copied!" : "Copy Invite Link"}
+                {copiedId === "new"
+                  ? t.members.copied
+                  : t.members.copyInviteLink}
               </button>
             </div>
           </div>
@@ -161,7 +172,7 @@ export function MembersClient({
 
       <section className="border border-[#D6CFC0] bg-[#FAF7F0] p-5">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Members ({members.length})
+          {t.members.membersHeading} ({toLocaleDigits(members.length, locale)})
         </h2>
 
         <ul className="mt-4 divide-y divide-[#D6CFC0]">
@@ -177,7 +188,7 @@ export function MembersClient({
                   </span>
                   {member.role === "manager" ? (
                     <span className="border border-[#1A1A1A] bg-[#F3EEE3] px-1.5 py-0.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#1A1A1A]">
-                      manager
+                      {formatRole(member.role, locale)}
                     </span>
                   ) : null}
                   {member.status !== "active" ? (
@@ -188,12 +199,12 @@ export function MembersClient({
                           : "border-[#B7B7B7] bg-[#F3EEE3] text-[#6B6B6B]"
                       }`}
                     >
-                      {member.status}
+                      {formatMemberStatus(member.status, locale)}
                     </span>
                   ) : null}
                 </div>
                 <p className="mt-0.5 font-mono text-xs text-[#6B6B6B] tabular-nums">
-                  {formatBdPhoneLocal(member.phone)}
+                  {toLocaleDigits(formatBdPhoneLocal(member.phone), locale)}
                 </p>
               </div>
 
@@ -206,7 +217,7 @@ export function MembersClient({
                       rel="noopener noreferrer"
                       className="border border-[#2B6A45] bg-[#2B6A45] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#FAF7F0] hover:bg-[#1A1A1A] hover:border-[#1A1A1A]"
                     >
-                      WhatsApp Invite
+                      {t.members.whatsappInvite}
                     </a>
                     <button
                       type="button"
@@ -215,7 +226,9 @@ export function MembersClient({
                       }
                       className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
                     >
-                      {copiedId === member.memberId ? "Copied!" : "Copy Link"}
+                      {copiedId === member.memberId
+                        ? t.members.copied
+                        : t.members.copyLink}
                     </button>
                   </>
                 ) : null}
@@ -233,7 +246,7 @@ export function MembersClient({
                       disabled={!isOnline}
                       className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3] disabled:opacity-50"
                     >
-                      New Invite
+                      {t.members.newInvite}
                     </button>
                   </form>
                 ) : null}
@@ -264,8 +277,8 @@ export function MembersClient({
                       }`}
                     >
                       {member.status === "inactive"
-                        ? "Reactivate"
-                        : "Deactivate"}
+                        ? t.members.reactivate
+                        : t.members.deactivate}
                     </button>
                   </form>
                 ) : null}

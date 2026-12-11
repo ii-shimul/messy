@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLocale } from "./language-provider";
 
 function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -14,11 +15,19 @@ function urlBase64ToUint8Array(base64String: string): ArrayBuffer {
   return buffer;
 }
 
+type PushMessageKey =
+  | "denied"
+  | "enabled"
+  | "enableError"
+  | "disabled"
+  | "disableError";
+
 export function PushToggle() {
+  const { t } = useLocale();
   const [status, setStatus] = useState<
     "checking" | "unsupported" | "unsubscribed" | "subscribed" | "busy"
   >("checking");
-  const [message, setMessage] = useState<string | null>(null);
+  const [messageKey, setMessageKey] = useState<PushMessageKey | null>(null);
 
   const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -57,12 +66,12 @@ export function PushToggle() {
 
   async function handleEnable() {
     setStatus("busy");
-    setMessage(null);
+    setMessageKey(null);
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
         setStatus("unsubscribed");
-        setMessage("Notification permission denied in browser settings.");
+        setMessageKey("denied");
         return;
       }
 
@@ -87,16 +96,16 @@ export function PushToggle() {
       }
 
       setStatus("subscribed");
-      setMessage("Push alerts enabled on this device.");
+      setMessageKey("enabled");
     } catch {
       setStatus("unsubscribed");
-      setMessage("Could not enable push alerts on this browser.");
+      setMessageKey("enableError");
     }
   }
 
   async function handleDisable() {
     setStatus("busy");
-    setMessage(null);
+    setMessageKey(null);
     try {
       const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = await reg?.pushManager.getSubscription();
@@ -109,28 +118,23 @@ export function PushToggle() {
         await sub.unsubscribe();
       }
       setStatus("unsubscribed");
-      setMessage("Push alerts disabled on this device.");
+      setMessageKey("disabled");
     } catch {
       setStatus("subscribed");
-      setMessage("Failed to remove push subscription.");
+      setMessageKey("disableError");
     }
   }
 
   if (status === "checking") {
     return (
       <span className="text-xs font-medium text-[#6B6B6B]">
-        Checking push support...
+        {t.push.checking}
       </span>
     );
   }
 
   if (status === "unsupported") {
-    return (
-      <p className="text-xs text-[#6B6B6B]">
-        Web Push requires HTTPS and a supported browser (on iOS 16.4+, add to
-        Home Screen first).
-      </p>
-    );
+    return <p className="text-xs text-[#6B6B6B]">{t.push.unsupported}</p>;
   }
 
   return (
@@ -142,7 +146,7 @@ export function PushToggle() {
             onClick={handleDisable}
             className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
-            Disable Device Push
+            {t.push.disableBtn}
           </button>
         ) : (
           <button
@@ -151,7 +155,7 @@ export function PushToggle() {
             onClick={handleEnable}
             className="cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-3 py-1.5 text-[11px] font-bold tracking-[0.06em] uppercase text-[#FAF7F0] hover:bg-[#1A1A1A] hover:border-[#1A1A1A] disabled:opacity-60"
           >
-            {status === "busy" ? "Enabling..." : "Enable Push Alerts"}
+            {status === "busy" ? t.push.enablingBtn : t.push.enableBtn}
           </button>
         )}
 
@@ -162,12 +166,14 @@ export function PushToggle() {
               : "border-[#B7B7B7] bg-[#F3EEE3] text-[#6B6B6B]"
           }`}
         >
-          {status === "subscribed" ? "SUBSCRIBED" : "OFF"}
+          {status === "subscribed"
+            ? t.push.subscribedBadge
+            : t.push.offBadge}
         </span>
       </div>
 
-      {message ? (
-        <p className="text-xs text-[#6B6B6B]">{message}</p>
+      {messageKey ? (
+        <p className="text-xs text-[#6B6B6B]">{t.push[messageKey]}</p>
       ) : null}
     </div>
   );

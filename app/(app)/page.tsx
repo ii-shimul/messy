@@ -82,11 +82,7 @@ async function fetchDashboardData(
     recentAlerts: alertRows.map((a) => ({
       id: a.id,
       message: a.message,
-      createdAtLabel: a.createdAt.toLocaleTimeString("en-US", {
-        timeZone: "Asia/Dhaka",
-        hour: "numeric",
-        minute: "2-digit",
-      }),
+      createdAtIso: a.createdAt.toISOString(),
     })),
     cashInHandPaisa: moneySummary.settlement.cashInHandPaisa,
     mealRatePaisa: moneySummary.settlement.mealRatePaisa,

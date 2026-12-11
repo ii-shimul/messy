@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { toLocaleDigits } from "@/lib/i18n/format";
 import {
   getTenantQueue,
   markQueueAuthPaused,
@@ -17,6 +18,7 @@ import {
   SYNC_QUEUE_EVENT,
   type SyncQueueItem,
 } from "@/lib/offline-db";
+import { useLocale } from "./language-provider";
 
 function subscribeOnlineStatus(callback: () => void): () => void {
   window.addEventListener("online", callback);
@@ -79,6 +81,7 @@ export function PwaRuntime({
   messId: string;
 }) {
   const router = useRouter();
+  const { locale, t } = useLocale();
   const isOnline = useOnlineStatus();
   const showIosBanner = useSyncExternalStore(
     subscribeIosBanner,
@@ -252,16 +255,16 @@ export function PwaRuntime({
         >
           <span>
             {authPausedCount > 0
-              ? `Session expired · ${authPausedCount} change(s) saved offline`
+              ? `${t.pwa.sessionExpiredPrefix} ${toLocaleDigits(authPausedCount, locale)} ${t.pwa.changesSavedOffline}`
               : failedItems.length > 0
-                ? `${failedItems.length} change(s) rejected: ${failedItems[0]?.error ?? "Check month lock"}`
+                ? `${toLocaleDigits(failedItems.length, locale)} ${t.pwa.rejectedPrefix} ${failedItems[0]?.error ?? t.pwa.checkMonthLock}`
                 : !isOnline
                   ? pendingCount > 0
-                    ? `Offline · ${pendingCount} queued`
-                    : "Offline · Daily meals & shopping still work"
+                    ? `${t.pwa.offlineQueuedPrefix} ${toLocaleDigits(pendingCount, locale)} ${t.pwa.queuedSuffix}`
+                    : t.pwa.offlineIdle
                   : syncing
-                    ? `Syncing ${pendingCount + authPausedCount} change(s)...`
-                    : `${pendingCount} change(s) waiting to sync`}
+                    ? `${t.pwa.syncingPrefix} ${toLocaleDigits(pendingCount + authPausedCount, locale)} ${t.pwa.changesSuffix}`
+                    : `${toLocaleDigits(pendingCount, locale)} ${t.pwa.waitingSuffix}`}
           </span>
 
           <div className="flex items-center gap-2">
@@ -270,7 +273,7 @@ export function PwaRuntime({
                 href="/login"
                 className="border border-[#C23A2A] bg-[#C23A2A] px-2.5 py-1 text-[11px] font-bold uppercase text-[#FAF7F0]"
               >
-                Sign In
+                {t.pwa.signIn}
               </Link>
             ) : null}
 
@@ -282,7 +285,7 @@ export function PwaRuntime({
                 }
                 className="cursor-pointer border border-[#C23A2A] bg-[#FAF7F0] px-2 py-0.5 text-[11px] font-bold uppercase text-[#C23A2A]"
               >
-                Dismiss
+                {t.pwa.dismiss}
               </button>
             ) : null}
 
@@ -292,7 +295,7 @@ export function PwaRuntime({
                 onClick={() => flushQueue()}
                 className="cursor-pointer border border-[#1A1A1A] bg-[#F3EEE3] px-2.5 py-1 text-[11px] font-bold uppercase text-[#1A1A1A]"
               >
-                Sync Now
+                {t.pwa.syncNow}
               </button>
             ) : null}
           </div>
@@ -301,15 +304,13 @@ export function PwaRuntime({
 
       {showIosBanner ? (
         <div className="flex items-center justify-between gap-3 border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-2 text-xs text-[#1A1A1A]">
-          <span>
-            Install on iPhone: tap Share then &ldquo;Add to Home Screen&rdquo;.
-          </span>
+          <span>{t.pwa.iosInstall}</span>
           <button
             type="button"
             onClick={dismissIosBanner}
             className="cursor-pointer border border-[#B7B7B7] px-2 py-0.5 text-[11px] font-bold uppercase text-[#6B6B6B] hover:border-[#1A1A1A] hover:text-[#1A1A1A]"
           >
-            Hide
+            {t.pwa.hide}
           </button>
         </div>
       ) : null}

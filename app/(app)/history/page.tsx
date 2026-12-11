@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
-import { markNotificationsReadAction } from "@/app/actions/meals";
-import { PushToggle } from "@/components/push-toggle";
 import { db } from "@/db";
 import {
   auditLogs,
@@ -13,28 +11,31 @@ import {
 } from "@/db/schema";
 import { requireMessContext } from "@/lib/auth";
 import { messTags } from "@/lib/cache-tags";
+import {
+  formatBazarStatus,
+  formatMemberStatus,
+  formatMoney,
+  toLocaleDigits,
+} from "@/lib/i18n/format";
 import { formatPaisa } from "@/lib/money";
 import { getCachedDhakaToday } from "@/lib/queries";
 import {
   AuditLogFeed,
   ManagerGovernancePanel,
+  NotificationsCard,
+  PushAlertsCard,
 } from "./history-controls-client";
 
-function formatDhakaTimestamp(date: Date): string {
-  return date.toLocaleString("en-US", {
-    timeZone: "Asia/Dhaka",
-    month: "short",
-    day: "2-digit",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+type LocalizedSummary = {
+  en: string;
+  bn: string;
+};
 
 function summarizeAuditPayload(
   targetTable: string,
   oldData: unknown,
   newData: unknown
-): string {
+): LocalizedSummary {
   const n =
     typeof newData === "object" && newData !== null
       ? (newData as Record<string, unknown>)
@@ -47,98 +48,147 @@ function summarizeAuditPayload(
   if (targetTable === "meals" && n) {
     const mealType = typeof n.mealType === "string" ? n.mealType : "meal";
     const date = typeof n.date === "string" ? n.date : "";
-    const targetName =
-      typeof n.targetName === "string" ? `${n.targetName}'s ` : "";
+    const targetNameRaw = typeof n.targetName === "string" ? n.targetName : null;
     const prevCount = o && typeof o.count === "number" ? o.count : 0;
     const nextCount = typeof n.count === "number" ? n.count : 0;
-    return `${targetName}${mealType} (${date}): ${prevCount} → ${nextCount}`;
+
+    const enMeal = mealType;
+    const bnMeal =
+      mealType === "lunch"
+        ? "দুপুরের খাবার"
+        : mealType === "dinner"
+          ? "রাতের খাবার"
+          : mealType;
+
+    return {
+      en: `${targetNameRaw ? `${targetNameRaw}'s ` : ""}${enMeal} (${date}): ${prevCount} → ${nextCount}`,
+      bn: `${targetNameRaw ? `${targetNameRaw}-এর ` : ""}${bnMeal} (${toLocaleDigits(date, "bn")}): ${toLocaleDigits(prevCount, "bn")} → ${toLocaleDigits(nextCount, "bn")}`,
+    };
   }
 
   const data = n ?? o;
-  if (!data) return targetTable;
+  if (!data) return { en: targetTable, bn: targetTable };
 
   if (targetTable === "bazar_expenses") {
     const paidBy =
       typeof data.paidByName === "string" ? data.paidByName : "Member";
-    const amt =
-      typeof data.amountPaisa === "number"
-        ? formatPaisa(data.amountPaisa)
-        : "0.00 BDT";
-    const src = data.paidFrom === "personal" ? "Own Pocket" : "Mess Fund";
+    const paisa =
+      typeof data.amountPaisa === "number" ? data.amountPaisa : 0;
+    const isPersonal = data.paidFrom === "personal";
     const date = typeof data.date === "string" ? data.date : "";
-    return `bazar (${date}): ${paidBy} · ${amt} (${src})`;
+
+    return {
+      en: `bazar (${date}): ${paidBy} · ${formatPaisa(paisa)} (${isPersonal ? "Own Pocket" : "Mess Fund"})`,
+      bn: `বাজার (${toLocaleDigits(date, "bn")}): ${paidBy === "Member" ? "সদস্য" : paidBy} · ${formatMoney(paisa, "bn")} (${isPersonal ? "নিজ পকেট" : "মেস ফান্ড"})`,
+    };
   }
 
   if (targetTable === "deposits") {
     const member =
       typeof data.memberName === "string" ? data.memberName : "Member";
-    const amt =
-      typeof data.amountPaisa === "number"
-        ? formatPaisa(data.amountPaisa)
-        : "0.00 BDT";
+    const paisa =
+      typeof data.amountPaisa === "number" ? data.amountPaisa : 0;
     const date = typeof data.date === "string" ? data.date : "";
-    return `deposit (${date}): ${member} +${amt}`;
+
+    return {
+      en: `deposit (${date}): ${member} +${formatPaisa(paisa)}`,
+      bn: `জমা (${toLocaleDigits(date, "bn")}): ${member === "Member" ? "সদস্য" : member} +${formatMoney(paisa, "bn")}`,
+    };
   }
 
   if (targetTable === "bills") {
     const title = typeof data.title === "string" ? data.title : "Bill";
-    const amt =
-      typeof data.totalAmountPaisa === "number"
-        ? formatPaisa(data.totalAmountPaisa)
-        : "0.00 BDT";
+    const paisa =
+      typeof data.totalAmountPaisa === "number" ? data.totalAmountPaisa : 0;
     const month = typeof data.month === "string" ? data.month : "";
-    return `bill (${month}): ${title} · ${amt}`;
+
+    return {
+      en: `bill (${month}): ${title} · ${formatPaisa(paisa)}`,
+      bn: `বিল (${toLocaleDigits(month, "bn")}): ${title} · ${formatMoney(paisa, "bn")}`,
+    };
   }
 
   if (targetTable === "bazar_schedule") {
     if (typeof data.dateA === "string" && typeof data.dateB === "string") {
-      return `swap: ${data.dateA} ↔ ${data.dateB}`;
+      return {
+        en: `swap: ${data.dateA} ↔ ${data.dateB}`,
+        bn: `বদল: ${toLocaleDigits(data.dateA, "bn")} ↔ ${toLocaleDigits(data.dateB, "bn")}`,
+      };
     }
     const date = typeof data.date === "string" ? data.date : "";
     const shopper =
       typeof data.assignedName === "string" ? data.assignedName : "Shopper";
-    const status = typeof data.status === "string" ? ` [${data.status}]` : "";
-    return `bazar duty (${date}): ${shopper}${status}`;
+    const status =
+      data.status === "pending" ||
+      data.status === "done" ||
+      data.status === "swapped"
+        ? data.status
+        : null;
+
+    return {
+      en: `bazar duty (${date}): ${shopper}${status ? ` [${status}]` : ""}`,
+      bn: `বাজারের পালা (${toLocaleDigits(date, "bn")}): ${shopper === "Shopper" ? "বাজারকারী" : shopper}${status ? ` [${formatBazarStatus(status, "bn")}]` : ""}`,
+    };
   }
 
   if (targetTable === "shopping_list") {
     const item = typeof data.itemName === "string" ? data.itemName : "item";
-    const bought =
-      typeof data.isBought === "boolean"
-        ? data.isBought
-          ? " [bought]"
-          : " [open]"
-        : "";
-    return `shopping: ${item}${bought}`;
+    const hasBought = typeof data.isBought === "boolean";
+    return {
+      en: `shopping: ${item}${hasBought ? (data.isBought ? " [bought]" : " [open]") : ""}`,
+      bn: `বাজার তালিকা: ${item}${hasBought ? (data.isBought ? " [কেনা হয়েছে]" : " [বাকি]") : ""}`,
+    };
   }
 
   if (targetTable === "months") {
     const month = typeof data.month === "string" ? data.month : "";
-    const archived =
-      typeof data.archivedShoppingCount === "number"
-        ? ` (archived ${data.archivedShoppingCount} bought)`
-        : "";
-    return `closed ${month}${archived}`;
+    const hasArchived = typeof data.archivedShoppingCount === "number";
+    const archivedCount = hasArchived
+      ? Number(data.archivedShoppingCount)
+      : 0;
+    return {
+      en: `closed ${month}${hasArchived ? ` (archived ${archivedCount} bought)` : ""}`,
+      bn: `মাস বন্ধ ${toLocaleDigits(month, "bn")}${hasArchived ? ` (${toLocaleDigits(archivedCount, "bn")}টি কেনা আইটেম আর্কাইভ)` : ""}`,
+    };
   }
 
   if (targetTable === "mess_members") {
     if (typeof data.newManager === "string") {
-      return `manager → ${data.newManager}`;
+      return {
+        en: `manager → ${data.newManager}`,
+        bn: `ম্যানেজার → ${data.newManager}`,
+      };
     }
     if (data.inviteReissued) {
-      return "re-issued invite";
+      return {
+        en: "re-issued invite",
+        bn: "আমন্ত্রণ লিঙ্ক পুনরায় তৈরি",
+      };
     }
     if (data.accountActivated || data.status === "active") {
       const name = typeof data.name === "string" ? ` (${data.name})` : "";
-      return `active member${name}`;
+      return {
+        en: `active member${name}`,
+        bn: `সক্রিয় সদস্য${name}`,
+      };
     }
     if (typeof data.name === "string" && data.status === "pending") {
-      return `invited ${data.name}`;
+      return {
+        en: `invited ${data.name}`,
+        bn: `আমন্ত্রিত ${data.name}`,
+      };
     }
-    if (typeof data.status === "string") {
-      return `member → ${data.status}`;
+    if (
+      data.status === "pending" ||
+      data.status === "active" ||
+      data.status === "inactive"
+    ) {
+      return {
+        en: `member → ${data.status}`,
+        bn: `সদস্য → ${formatMemberStatus(data.status, "bn")}`,
+      };
     }
-    return "members";
+    return { en: "members", bn: "সদস্যরা" };
   }
 
   if (targetTable === "messes") {
@@ -148,10 +198,13 @@ function summarizeAuditPayload(
         : typeof data.name === "string"
           ? data.name
           : "mess";
-    return `created mess ${messName}`;
+    return {
+      en: `created mess ${messName}`,
+      bn: `নতুন মেস তৈরি: ${messName}`,
+    };
   }
 
-  return targetTable;
+  return { en: targetTable, bn: targetTable };
 }
 
 async function fetchMessAuditLogs(messId: string) {
@@ -183,7 +236,7 @@ async function fetchMessAuditLogs(messId: string) {
     targetTable: log.targetTable,
     reason: log.reason,
     summary: summarizeAuditPayload(log.targetTable, log.oldData, log.newData),
-    createdAtLabel: formatDhakaTimestamp(log.createdAt),
+    createdAtIso: log.createdAt.toISOString(),
   }));
 }
 
@@ -216,7 +269,7 @@ async function fetchUserNotifications(messId: string, userId: string) {
       id: alert.id,
       message: alert.message,
       isRead: alert.isRead,
-      createdAtLabel: formatDhakaTimestamp(alert.createdAt),
+      createdAtIso: alert.createdAt.toISOString(),
     })),
   };
 }
@@ -279,17 +332,7 @@ async function HistoryContent() {
     <div className="space-y-5">
       {isManager ? (
         <>
-          <section className="border border-[#1A1A1A] bg-[#FAF7F0] p-4">
-            <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-              Push Alerts
-            </h2>
-            <p className="mt-1 text-xs text-[#6B6B6B]">
-              Get notified when a member changes a meal.
-            </p>
-            <div className="mt-3">
-              <PushToggle />
-            </div>
-          </section>
+          <PushAlertsCard />
 
           <ManagerGovernancePanel
             messId={context.mess.id}
@@ -301,50 +344,11 @@ async function HistoryContent() {
       ) : null}
 
       {isManager || alerts.length > 0 ? (
-        <section className="border border-[#D6CFC0] bg-[#FAF7F0]">
-          <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-3">
-            <h2 className="font-serif text-base font-bold text-[#1A1A1A]">
-              Notifications ({unreadCount} unread)
-            </h2>
-            {unreadCount > 0 ? (
-              <form action={markNotificationsReadAction}>
-                <input type="hidden" name="messId" value={context.mess.id} />
-                <button
-                  type="submit"
-                  className="cursor-pointer border border-[#1A1A1A] bg-[#F3EEE3] px-2.5 py-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-[#FAF7F0]"
-                >
-                  Mark All Read
-                </button>
-              </form>
-            ) : null}
-          </div>
-
-          {alerts.length === 0 ? (
-            <p className="px-4 py-4 text-sm text-[#6B6B6B]">
-              No notifications yet.
-            </p>
-          ) : (
-            <ul className="divide-y divide-[#D6CFC0]">
-              {alerts.map((alert) => (
-                <li
-                  key={alert.id}
-                  className={`cv-auto px-4 py-3 text-sm ${
-                    alert.isRead ? "bg-[#FAF7F0]" : "bg-[#F9ECEA]"
-                  }`}
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-medium text-[#1A1A1A]">
-                      {alert.message}
-                    </span>
-                    <span className="shrink-0 font-mono text-[11px] text-[#6B6B6B] tabular-nums">
-                      {alert.createdAtLabel}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <NotificationsCard
+          messId={context.mess.id}
+          unreadCount={unreadCount}
+          alerts={alerts}
+        />
       ) : null}
 
       <AuditLogFeed logs={logRows} />

@@ -9,8 +9,15 @@ import {
   deleteDepositAction,
   type MoneyActionState,
 } from "@/app/actions/money";
+import { useLocale } from "@/components/language-provider";
 import type { UserRole } from "@/db/schema";
-import { formatPaisa, parseBdtToPaisa } from "@/lib/money";
+import {
+  formatDateShortLocale,
+  formatMoney,
+  formatMonthLabelLocale,
+  toLocaleDigits,
+} from "@/lib/i18n/format";
+import { parseBdtToPaisa } from "@/lib/money";
 import { enqueueOfflineOp } from "@/lib/offline-db";
 import type { MonthlySettlementSummary } from "@/lib/settlement";
 
@@ -45,26 +52,13 @@ type BillRow = {
   }>;
 };
 
-const TAB_OPTIONS: Array<{ id: MoneyTab; label: string }> = [
-  { id: "settlement", label: "SETTLEMENT" },
-  { id: "deposits", label: "DEPOSITS" },
-  { id: "bills", label: "OPTIONAL BILLS" },
-];
+const TAB_KEYS: MoneyTab[] = ["settlement", "deposits", "bills"];
 
 const DEPOSIT_PRESETS = [
   { label: "1,000", val: "1000" },
   { label: "2,000", val: "2000" },
   { label: "3,000", val: "3000" },
   { label: "5,000", val: "5000" },
-] as const;
-
-const BILL_TITLE_PRESETS = [
-  "Rent",
-  "Wi-Fi",
-  "Gas",
-  "Electricity",
-  "Water",
-  "Maid",
 ] as const;
 
 function SettlementPanel({
@@ -74,21 +68,23 @@ function SettlementPanel({
   currentUserId: string;
   settlement: MonthlySettlementSummary;
 }) {
+  const { locale, t } = useLocale();
+
   return (
     <section className="space-y-4">
       <div className="border border-[#1A1A1A] bg-[#FAF7F0]">
         <div className="flex items-center justify-between border-b border-[#D6CFC0] px-4 py-2.5">
           <span className="font-serif text-base font-bold text-[#1A1A1A]">
-            Member Balances
+            {t.money.settlement.memberBalances}
           </span>
           <span className="font-mono text-[11px] font-bold text-[#6B6B6B]">
-            + Pay · − Refund
+            {t.money.settlement.signHint}
           </span>
         </div>
 
         {settlement.rows.length === 0 ? (
           <p className="px-4 py-5 text-sm text-[#6B6B6B]">
-            No active members or financial activity in this month.
+            {t.money.settlement.empty}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -96,25 +92,25 @@ function SettlementPanel({
               <thead>
                 <tr className="border-b border-[#1A1A1A] bg-[#F3EEE3]">
                   <th className="sticky left-0 z-10 min-w-[120px] border-r border-[#1A1A1A] bg-[#F3EEE3] px-3 py-2.5 font-sans text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A]">
-                    Member
+                    {t.money.settlement.member}
                   </th>
                   <th className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[11px] font-bold uppercase text-[#1A1A1A]">
-                    Meals
+                    {t.money.settlement.meals}
                   </th>
                   <th className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[11px] font-bold uppercase text-[#1A1A1A]">
-                    Meal Cost
+                    {t.money.settlement.mealCost}
                   </th>
                   <th className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[11px] font-bold uppercase text-[#1A1A1A]">
-                    Deposit
+                    {t.money.settlement.deposit}
                   </th>
                   <th className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[11px] font-bold uppercase text-[#1A1A1A]">
-                    Meal Bal
+                    {t.money.settlement.mealBal}
                   </th>
                   <th className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[11px] font-bold uppercase text-[#1A1A1A]">
-                    Bills
+                    {t.money.settlement.bills}
                   </th>
                   <th className="bg-[#1A1A1A] px-3 py-2.5 text-right text-[11px] font-bold uppercase text-[#FAF7F0]">
-                    Net Payable
+                    {t.money.settlement.netPayable}
                   </th>
                 </tr>
               </thead>
@@ -146,34 +142,44 @@ function SettlementPanel({
                         <div className="truncate">{row.name}</div>
                         {row.personalBazarPaisa > 0 ? (
                           <div className="font-mono text-[11px] font-normal text-[#2B6A45]">
-                            +{formatPaisa(row.personalBazarPaisa, { includeCurrency: false })} bazar
+                            +
+                            {formatMoney(row.personalBazarPaisa, locale, {
+                              includeCurrency: false,
+                            })}{" "}
+                            {t.money.settlement.bazarSuffix}
                           </div>
                         ) : null}
                       </th>
                       <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right font-bold text-[#1A1A1A]">
-                        {row.totalMeals}
+                        {toLocaleDigits(row.totalMeals, locale)}
                       </td>
                       <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[#1A1A1A]">
-                        {formatPaisa(row.mealCostPaisa, { includeCurrency: false })}
+                        {formatMoney(row.mealCostPaisa, locale, {
+                          includeCurrency: false,
+                        })}
                       </td>
                       <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[#1A1A1A]">
-                        {formatPaisa(row.totalDepositPaisa, { includeCurrency: false })}
+                        {formatMoney(row.totalDepositPaisa, locale, {
+                          includeCurrency: false,
+                        })}
                       </td>
                       <td
                         className={`border-r border-[#D6CFC0] px-2.5 py-2.5 text-right font-bold ${balColor}`}
                       >
-                        {formatPaisa(row.mealBalancePaisa, {
+                        {formatMoney(row.mealBalancePaisa, locale, {
                           signed: true,
                           includeCurrency: false,
                         })}
                       </td>
                       <td className="border-r border-[#D6CFC0] px-2.5 py-2.5 text-right text-[#1A1A1A]">
-                        {formatPaisa(row.billsSharePaisa, { includeCurrency: false })}
+                        {formatMoney(row.billsSharePaisa, locale, {
+                          includeCurrency: false,
+                        })}
                       </td>
                       <td
                         className={`px-3 py-2.5 text-right font-bold ${netColor}`}
                       >
-                        {formatPaisa(row.netPayablePaisa, {
+                        {formatMoney(row.netPayablePaisa, locale, {
                           signed: true,
                           includeCurrency: false,
                         })}
@@ -186,35 +192,36 @@ function SettlementPanel({
               <tfoot>
                 <tr className="border-t-2 border-[#1A1A1A] bg-[#1A1A1A] text-[#FAF7F0]">
                   <th className="sticky left-0 z-10 border-r border-[#FAF7F0]/25 bg-[#1A1A1A] px-3 py-2.5 font-sans text-[11px] font-bold tracking-[0.06em] uppercase">
-                    Mess Total
+                    {t.money.settlement.messTotal}
                   </th>
                   <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {settlement.totalMessMeals}
+                    {toLocaleDigits(settlement.totalMessMeals, locale)}
                   </td>
                   <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {formatPaisa(settlement.totalMealCostPaisa, {
+                    {formatMoney(settlement.totalMealCostPaisa, locale, {
                       includeCurrency: false,
                     })}
                   </td>
                   <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {formatPaisa(settlement.totalDepositsAllPaisa, {
+                    {formatMoney(settlement.totalDepositsAllPaisa, locale, {
                       includeCurrency: false,
                     })}
                   </td>
                   <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {formatPaisa(
+                    {formatMoney(
                       settlement.totalDepositsAllPaisa -
                         settlement.totalMealCostPaisa,
+                      locale,
                       { signed: true, includeCurrency: false }
                     )}
                   </td>
                   <td className="border-r border-[#FAF7F0]/20 px-2.5 py-2.5 text-right font-bold">
-                    {formatPaisa(settlement.totalBillsPaisa, {
+                    {formatMoney(settlement.totalBillsPaisa, locale, {
                       includeCurrency: false,
                     })}
                   </td>
                   <td className="px-3 py-2.5 text-right font-bold">
-                    {formatPaisa(settlement.totalNetPayablePaisa, {
+                    {formatMoney(settlement.totalNetPayablePaisa, locale, {
                       signed: true,
                       includeCurrency: false,
                     })}
@@ -229,25 +236,31 @@ function SettlementPanel({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="border border-[#D6CFC0] bg-[#FAF7F0] p-4">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]">
-            BAZAR BREAKDOWN
+            {t.money.settlement.bazarBreakdown}
           </div>
           <div className="mt-2 space-y-1 font-mono text-xs tabular-nums">
             <div className="flex justify-between">
-              <span className="text-[#6B6B6B]">Total Bazar Cost</span>
+              <span className="text-[#6B6B6B]">
+                {t.money.settlement.totalBazarCost}
+              </span>
               <span className="font-bold text-[#1A1A1A]">
-                {formatPaisa(settlement.totalBazarPaisa)}
+                {formatMoney(settlement.totalBazarPaisa, locale)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#6B6B6B]">Paid from Mess Fund</span>
+              <span className="text-[#6B6B6B]">
+                {t.money.settlement.paidFromMessFund}
+              </span>
               <span className="font-bold text-[#1A1A1A]">
-                {formatPaisa(settlement.messFundBazarPaisa)}
+                {formatMoney(settlement.messFundBazarPaisa, locale)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#6B6B6B]">Paid from Own Pocket</span>
+              <span className="text-[#6B6B6B]">
+                {t.money.settlement.paidFromOwnPocket}
+              </span>
               <span className="font-bold text-[#2B6A45]">
-                {formatPaisa(settlement.personalBazarPaisa)}
+                {formatMoney(settlement.personalBazarPaisa, locale)}
               </span>
             </div>
           </div>
@@ -255,23 +268,29 @@ function SettlementPanel({
 
         <div className="border border-[#D6CFC0] bg-[#FAF7F0] p-4">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]">
-            MESS FUND CASH
+            {t.money.settlement.messFundCash}
           </div>
           <div className="mt-2 space-y-1 font-mono text-xs tabular-nums">
             <div className="flex justify-between">
-              <span className="text-[#6B6B6B]">Total Cash Deposits</span>
+              <span className="text-[#6B6B6B]">
+                {t.money.settlement.totalCashDeposits}
+              </span>
               <span className="font-bold text-[#1A1A1A]">
-                {formatPaisa(settlement.totalCashDepositsPaisa)}
+                {formatMoney(settlement.totalCashDepositsPaisa, locale)}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#6B6B6B]">Mess Fund Spent</span>
+              <span className="text-[#6B6B6B]">
+                {t.money.settlement.messFundSpent}
+              </span>
               <span className="font-bold text-[#1A1A1A]">
-                -{formatPaisa(settlement.messFundBazarPaisa)}
+                -{formatMoney(settlement.messFundBazarPaisa, locale)}
               </span>
             </div>
             <div className="flex justify-between border-t border-[#D6CFC0] pt-1">
-              <span className="font-bold text-[#1A1A1A]">Cash-in-Hand</span>
+              <span className="font-bold text-[#1A1A1A]">
+                {t.money.settlement.cashInHand}
+              </span>
               <span
                 className={`font-bold ${
                   settlement.cashInHandPaisa >= 0
@@ -279,7 +298,7 @@ function SettlementPanel({
                     : "text-[#C23A2A]"
                 }`}
               >
-                {formatPaisa(settlement.cashInHandPaisa)}
+                {formatMoney(settlement.cashInHandPaisa, locale)}
               </span>
             </div>
           </div>
@@ -302,6 +321,7 @@ function AddDepositForm({
   isClosed: boolean;
   activeMembers: MemberOption[];
 }) {
+  const { locale, t } = useLocale();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [offlineSaved, setOfflineSaved] = useState(false);
@@ -313,7 +333,7 @@ function AddDepositForm({
         const parsedPaisa = parseBdtToPaisa(rawAmount);
         if (parsedPaisa === null || parsedPaisa < 1) {
           return {
-            error: "Enter a valid BDT amount greater than 0 (max 2 decimals).",
+            error: t.money.deposits.invalidAmount,
           };
         }
         await enqueueOfflineOp(currentUserId, {
@@ -342,7 +362,10 @@ function AddDepositForm({
   );
 
   return (
-    <form action={formAction} className="space-y-3 border-b border-[#D6CFC0] p-4">
+    <form
+      action={formAction}
+      className="space-y-3 border-b border-[#D6CFC0] p-4"
+    >
       <input type="hidden" name="messId" value={messId} />
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
@@ -350,7 +373,7 @@ function AddDepositForm({
             htmlFor="dep-member"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Member
+            {t.money.deposits.member}
           </label>
           <select
             id="dep-member"
@@ -373,7 +396,7 @@ function AddDepositForm({
             htmlFor="dep-amount"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Cash Amount (BDT)
+            {t.money.deposits.cashAmount}
           </label>
           <input
             id="dep-amount"
@@ -394,7 +417,7 @@ function AddDepositForm({
             htmlFor="dep-date"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Date
+            {t.money.deposits.date}
           </label>
           <input
             id="dep-date"
@@ -417,7 +440,7 @@ function AddDepositForm({
             onClick={() => setAmount(preset.val)}
             className="cursor-pointer border border-[#D6CFC0] bg-[#F3EEE3] px-2.5 py-1 font-mono text-xs font-bold text-[#1A1A1A] hover:border-[#1A1A1A] disabled:opacity-50"
           >
-            {preset.label} BDT
+            {toLocaleDigits(preset.label, locale)} {t.common.currencyUnit}
           </button>
         ))}
       </div>
@@ -427,7 +450,7 @@ function AddDepositForm({
           htmlFor="dep-note"
           className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
         >
-          Note (optional)
+          {t.money.deposits.noteOptional}
         </label>
         <input
           id="dep-note"
@@ -436,7 +459,7 @@ function AddDepositForm({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           disabled={isClosed}
-          placeholder="Example: First installment cash"
+          placeholder={t.money.deposits.notePlaceholder}
           className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] disabled:opacity-50"
         />
       </div>
@@ -452,8 +475,8 @@ function AddDepositForm({
       {state?.ok ? (
         <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
           {offlineSaved
-            ? "Saved offline. Will sync when back online."
-            : "Cash deposit recorded."}
+            ? t.money.deposits.savedOffline
+            : t.money.deposits.savedOnline}
         </p>
       ) : null}
 
@@ -462,7 +485,7 @@ function AddDepositForm({
         disabled={isClosed || pending}
         className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50 sm:w-auto"
       >
-        {pending ? "Saving..." : "Record Deposit"}
+        {pending ? t.common.saving : t.money.deposits.recordDeposit}
       </button>
     </form>
   );
@@ -485,6 +508,8 @@ function DepositsPanel({
   activeMembers: MemberOption[];
   depositList: DepositRow[];
 }) {
+  const { locale, t } = useLocale();
+
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
       <AddDepositForm
@@ -497,7 +522,7 @@ function DepositsPanel({
 
       {depositList.length === 0 ? (
         <p className="px-4 py-5 text-sm text-[#6B6B6B]">
-          No cash deposits logged for this month yet.
+          {t.money.deposits.empty}
         </p>
       ) : (
         <ul className="divide-y divide-[#D6CFC0]">
@@ -514,7 +539,7 @@ function DepositsPanel({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-bold text-[#1A1A1A] tabular-nums">
-                      {dep.dateShort}
+                      {formatDateShortLocale(dep.date, locale)}
                     </span>
                     <span className="text-sm font-bold text-[#1A1A1A]">
                       {dep.memberName}
@@ -527,7 +552,7 @@ function DepositsPanel({
 
                 <div className="flex items-center gap-3">
                   <span className="font-mono text-sm font-bold text-[#2B6A45] tabular-nums">
-                    +{formatPaisa(dep.amount)}
+                    +{formatMoney(dep.amount, locale)}
                   </span>
                   {canDelete ? (
                     <form action={deleteDepositAction}>
@@ -537,7 +562,7 @@ function DepositsPanel({
                         type="submit"
                         className="cursor-pointer border border-[#B7B7B7] bg-[#FAF7F0] px-2 py-1 text-[11px] font-bold uppercase text-[#6B6B6B] hover:border-[#C23A2A] hover:text-[#C23A2A]"
                       >
-                        Del
+                        {t.common.del}
                       </button>
                     </form>
                   ) : null}
@@ -562,6 +587,7 @@ function AddBillForm({
   isClosed: boolean;
   activeMembers: MemberOption[];
 }) {
+  const { locale, t } = useLocale();
   const [title, setTitle] = useState("");
   const [totalAmount, setTotalAmount] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
@@ -596,12 +622,15 @@ function AddBillForm({
       : null;
 
   return (
-    <form action={formAction} className="space-y-3 border-b border-[#D6CFC0] p-4">
+    <form
+      action={formAction}
+      className="space-y-3 border-b border-[#D6CFC0] p-4"
+    >
       <input type="hidden" name="messId" value={messId} />
       <input type="hidden" name="month" value={month} />
 
       <div className="flex flex-wrap gap-1.5">
-        {BILL_TITLE_PRESETS.map((preset) => (
+        {t.money.bills.presets.map((preset) => (
           <button
             key={preset}
             type="button"
@@ -620,7 +649,7 @@ function AddBillForm({
             htmlFor="bill-title"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Bill Title
+            {t.money.bills.billTitle}
           </label>
           <input
             id="bill-title"
@@ -631,7 +660,7 @@ function AddBillForm({
             disabled={isClosed}
             required
             minLength={2}
-            placeholder="Example: Rent or Wi-Fi"
+            placeholder={t.money.bills.billTitlePlaceholder}
             className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] disabled:opacity-50"
           />
         </div>
@@ -641,7 +670,7 @@ function AddBillForm({
             htmlFor="bill-amount"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Total Bill (BDT)
+            {t.money.bills.totalBill}
           </label>
           <input
             id="bill-amount"
@@ -661,11 +690,14 @@ function AddBillForm({
       <div>
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]">
-            Split Equally Across ({selectedIds.length} selected)
+            {t.money.bills.splitAcross} (
+            {toLocaleDigits(selectedIds.length, locale)}{" "}
+            {t.money.bills.selectedSuffix})
           </span>
           {perMemberPreview !== null ? (
             <span className="font-mono text-xs font-bold text-[#2B6A45] tabular-nums">
-              ≈ {formatPaisa(perMemberPreview)} / member
+              ≈ {formatMoney(perMemberPreview, locale)} /{" "}
+              {t.money.bills.perMember}
             </span>
           ) : null}
         </div>
@@ -708,7 +740,7 @@ function AddBillForm({
       ) : null}
       {state?.ok ? (
         <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
-          Optional bill added and split.
+          {t.money.bills.addedOnline}
         </p>
       ) : null}
 
@@ -717,7 +749,7 @@ function AddBillForm({
         disabled={isClosed || pending || selectedIds.length === 0}
         className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50 sm:w-auto"
       >
-        {pending ? "Saving..." : "Add Optional Bill"}
+        {pending ? t.common.saving : t.money.bills.addBill}
       </button>
     </form>
   );
@@ -740,6 +772,8 @@ function OptionalBillsPanel({
   activeMembers: MemberOption[];
   billList: BillRow[];
 }) {
+  const { locale, t } = useLocale();
+
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
       <AddBillForm
@@ -751,7 +785,7 @@ function OptionalBillsPanel({
 
       {billList.length === 0 ? (
         <p className="px-4 py-5 text-sm text-[#6B6B6B]">
-          No optional bills added for this month.
+          {t.money.bills.empty}
         </p>
       ) : (
         <ul className="divide-y divide-[#D6CFC0]">
@@ -768,14 +802,15 @@ function OptionalBillsPanel({
                       {bill.title}
                     </div>
                     <div className="mt-0.5 text-xs text-[#6B6B6B]">
-                      Added by {bill.addedByName} · {bill.shares.length}-way
-                      split
+                      {t.money.bills.addedBy} {bill.addedByName} ·{" "}
+                      {toLocaleDigits(bill.shares.length, locale)}
+                      {t.money.bills.waySplit}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-sm font-bold text-[#1A1A1A] tabular-nums">
-                      {formatPaisa(bill.totalAmount)}
+                      {formatMoney(bill.totalAmount, locale)}
                     </span>
                     {canDelete ? (
                       <form action={deleteBillAction}>
@@ -785,7 +820,7 @@ function OptionalBillsPanel({
                           type="submit"
                           className="cursor-pointer border border-[#B7B7B7] bg-[#FAF7F0] px-2 py-1 text-[11px] font-bold uppercase text-[#6B6B6B] hover:border-[#C23A2A] hover:text-[#C23A2A]"
                         >
-                          Del
+                          {t.common.del}
                         </button>
                       </form>
                     ) : null}
@@ -798,7 +833,7 @@ function OptionalBillsPanel({
                       key={s.userId}
                       className="border border-[#D6CFC0] bg-[#F3EEE3] px-2 py-0.5 font-mono text-[11px] text-[#1A1A1A] tabular-nums"
                     >
-                      {s.memberName}: {formatPaisa(s.shareAmount)}
+                      {s.memberName}: {formatMoney(s.shareAmount, locale)}
                     </span>
                   ))}
                 </div>
@@ -818,7 +853,6 @@ export function MoneyClient({
   defaultDate,
   initialTab,
   month,
-  monthLabel,
   prevMonth,
   nextMonth,
   monthStatus,
@@ -833,7 +867,7 @@ export function MoneyClient({
   defaultDate: string;
   initialTab: MoneyTab;
   month: string;
-  monthLabel: string;
+  monthLabel?: string;
   prevMonth: string;
   nextMonth: string;
   monthStatus: "open" | "closed";
@@ -842,6 +876,7 @@ export function MoneyClient({
   depositList: DepositRow[];
   billList: BillRow[];
 }) {
+  const { locale, t } = useLocale();
   const [activeTab, setActiveTab] = useState<MoneyTab>(initialTab);
   const isClosed = monthStatus === "closed";
 
@@ -849,85 +884,85 @@ export function MoneyClient({
     <div className="space-y-4">
       <section className="flex flex-wrap items-center justify-between gap-3 border border-[#1A1A1A] bg-[#FAF7F0] px-4 py-3">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Money · {monthLabel}
+          {t.money.titlePrefix} · {formatMonthLabelLocale(month, locale)}
         </h2>
 
         <div className="flex items-center gap-2">
           {isClosed ? (
             <span className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
-              CLOSED
+              {t.common.closed}
             </span>
           ) : null}
           <Link
             href={`/money?month=${prevMonth}&tab=${activeTab}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
-            Prev
+            {t.common.prev}
           </Link>
           <Link
             href={`/money?month=${nextMonth}&tab=${activeTab}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
-            Next
+            {t.common.next}
           </Link>
         </div>
       </section>
 
       <section
-        aria-label="Monthly settlement summary"
+        aria-label={t.money.summaryAriaLabel}
         className="grid grid-cols-3 border border-[#1A1A1A] bg-[#1A1A1A] text-[#FAF7F0]"
       >
         <div className="border-r border-[#FAF7F0]/25 px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            MEAL RATE
+            {t.money.mealRate}
           </div>
           <div className="mt-1 font-mono text-base font-bold tabular-nums sm:text-lg">
-            {formatPaisa(settlement.mealRatePaisa)}
+            {formatMoney(settlement.mealRatePaisa, locale)}
           </div>
         </div>
 
         <div className="border-r border-[#FAF7F0]/25 px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            CASH-IN-HAND
+            {t.money.cashInHand}
           </div>
           <div className="mt-1 font-mono text-base font-bold tabular-nums sm:text-lg">
-            {formatPaisa(settlement.cashInHandPaisa)}
+            {formatMoney(settlement.cashInHandPaisa, locale)}
           </div>
         </div>
 
         <div className="px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            TOTAL MEALS
+            {t.money.totalMeals}
           </div>
           <div className="mt-1 font-mono text-base font-bold tabular-nums sm:text-lg">
-            {settlement.totalMessMeals}
+            {toLocaleDigits(settlement.totalMessMeals, locale)}
           </div>
         </div>
       </section>
 
       <div
         role="tablist"
-        aria-label="Money sections"
+        aria-label={t.money.sectionsAriaLabel}
         className="grid grid-cols-3 border border-[#1A1A1A] bg-[#FAF7F0]"
       >
-        {TAB_OPTIONS.map((tab, idx) => {
-          const isSelected = activeTab === tab.id;
+        {TAB_KEYS.map((tabKey, idx) => {
+          const isSelected = activeTab === tabKey;
           return (
             <button
-              key={tab.id}
+              key={tabKey}
               type="button"
               role="tab"
               aria-selected={isSelected}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => setActiveTab(tabKey)}
               className={`cursor-pointer px-2 py-2.5 text-[11px] font-bold tracking-[0.06em] uppercase transition-colors ${
-                idx < TAB_OPTIONS.length - 1 ? "border-r border-[#1A1A1A]" : ""
+                idx < TAB_KEYS.length - 1 ? "border-r border-[#1A1A1A]" : ""
               } ${
                 isSelected
                   ? "bg-[#C23A2A] text-[#FAF7F0]"
                   : "bg-[#F3EEE3] text-[#1A1A1A] hover:bg-[#FAF7F0]"
               }`}
             >
-              {tab.label}
+              {t.money.tabs[tabKey]}
             </button>
           );
         })}

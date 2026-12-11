@@ -18,8 +18,16 @@ import {
   toggleShoppingItemAction,
   type BazarActionState,
 } from "@/app/actions/bazar";
+import { useLocale } from "@/components/language-provider";
 import type { UserRole } from "@/db/schema";
-import { formatPaisa, parseBdtToPaisa } from "@/lib/money";
+import {
+  formatBazarStatus,
+  formatDateShortLocale,
+  formatMoney,
+  formatMonthLabelLocale,
+  toLocaleDigits,
+} from "@/lib/i18n/format";
+import { parseBdtToPaisa } from "@/lib/money";
 import { enqueueOfflineOp } from "@/lib/offline-db";
 
 export type BazarTab = "shopping" | "schedule" | "expenses";
@@ -57,11 +65,7 @@ type ExpenseRow = {
   notes: string | null;
 };
 
-const TAB_OPTIONS: Array<{ id: BazarTab; label: string }> = [
-  { id: "shopping", label: "SHOPPING LIST" },
-  { id: "schedule", label: "DUTY SCHEDULE" },
-  { id: "expenses", label: "EXPENSE LOG" },
-];
+const TAB_KEYS: BazarTab[] = ["shopping", "schedule", "expenses"];
 
 const EXPENSE_PRESETS = [
   { label: "500", val: "500" },
@@ -79,8 +83,13 @@ function AddShoppingItemForm({
   messId: string;
   currentUserId: string;
   isClosed: boolean;
-  onOfflineAdded: (item: { id: string; itemName: string; quantity: string | null }) => void;
+  onOfflineAdded: (item: {
+    id: string;
+    itemName: string;
+    quantity: string | null;
+  }) => void;
 }) {
+  const { t } = useLocale();
   const [itemName, setItemName] = useState("");
   const [quantity, setQuantity] = useState("");
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
@@ -92,7 +101,7 @@ function AddShoppingItemForm({
 
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         if (nameVal.length < 2) {
-          return { error: "Item name must be at least 2 characters." };
+          return { error: t.bazar.shopping.minItemError };
         }
         const itemId = crypto.randomUUID();
         await enqueueOfflineOp(currentUserId, {
@@ -105,7 +114,7 @@ function AddShoppingItemForm({
         onOfflineAdded({ id: itemId, itemName: nameVal, quantity: qtyVal });
         setItemName("");
         setQuantity("");
-        setOfflineMsg("Added offline. Will sync when back online.");
+        setOfflineMsg(t.bazar.shopping.addedOffline);
         return { ok: true };
       }
 
@@ -120,7 +129,10 @@ function AddShoppingItemForm({
   );
 
   return (
-    <form action={formAction} className="space-y-3 border-b border-[#D6CFC0] p-4">
+    <form
+      action={formAction}
+      className="space-y-3 border-b border-[#D6CFC0] p-4"
+    >
       <input type="hidden" name="messId" value={messId} />
       <div className="grid gap-3 sm:grid-cols-[1fr_140px_auto] sm:items-end">
         <div>
@@ -128,7 +140,7 @@ function AddShoppingItemForm({
             htmlFor="shop-item-name"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Item Needed
+            {t.bazar.shopping.itemNeeded}
           </label>
           <input
             id="shop-item-name"
@@ -139,7 +151,7 @@ function AddShoppingItemForm({
             required
             minLength={2}
             disabled={isClosed}
-            placeholder="Example: Miniket Rice"
+            placeholder={t.bazar.shopping.itemPlaceholder}
             className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] disabled:opacity-50"
           />
         </div>
@@ -149,7 +161,7 @@ function AddShoppingItemForm({
             htmlFor="shop-item-qty"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Qty (optional)
+            {t.bazar.shopping.qtyOptional}
           </label>
           <input
             id="shop-item-qty"
@@ -158,7 +170,7 @@ function AddShoppingItemForm({
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
             disabled={isClosed}
-            placeholder="5 kg"
+            placeholder={t.bazar.shopping.qtyPlaceholder}
             className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] disabled:opacity-50"
           />
         </div>
@@ -168,7 +180,7 @@ function AddShoppingItemForm({
           disabled={isClosed || pending}
           className="cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50"
         >
-          {pending ? "Adding..." : "+ Add Item"}
+          {pending ? t.bazar.shopping.adding : t.bazar.shopping.addItem}
         </button>
       </div>
 
@@ -200,6 +212,7 @@ function ShoppingListPanel({
   isClosed: boolean;
   items: ShoppingItemRow[];
 }) {
+  const { t } = useLocale();
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [offlineAdded, setOfflineAdded] = useState<ShoppingItemRow[]>([]);
   const [offlineBoughtMap, setOfflineBoughtMap] = useState<
@@ -245,7 +258,7 @@ function ShoppingListPanel({
           });
           setOfflineBoughtMap((prev) => ({ ...prev, [item.id]: nextBought }));
         } catch {
-          setToggleError("Could not save offline change.");
+          setToggleError(t.bazar.shopping.offlineError);
         }
         return;
       }
@@ -254,7 +267,7 @@ function ShoppingListPanel({
         await toggleShoppingItemAction(fd);
       } catch (err) {
         setToggleError(
-          err instanceof Error ? err.message : "Could not update item."
+          err instanceof Error ? err.message : t.bazar.shopping.updateError
         );
       }
     });
@@ -273,7 +286,7 @@ function ShoppingListPanel({
               itemName: item.itemName,
               quantity: item.quantity,
               isBought: false,
-              addedByName: "You (offline)",
+              addedByName: t.bazar.shopping.youOffline,
             },
             ...prev,
           ])
@@ -291,7 +304,7 @@ function ShoppingListPanel({
 
       {optimisticItems.length === 0 ? (
         <p className="px-4 py-5 text-sm text-[#6B6B6B]">
-          Shopping list is empty. Add items above.
+          {t.bazar.shopping.empty}
         </p>
       ) : (
         <ul className="divide-y divide-[#D6CFC0]">
@@ -334,7 +347,7 @@ function ShoppingListPanel({
                     ) : null}
                   </span>
                   <span className="block text-[11px] text-[#6B6B6B]">
-                    Added by {item.addedByName}
+                    {t.bazar.shopping.addedBy} {item.addedByName}
                   </span>
                 </span>
               </button>
@@ -345,10 +358,10 @@ function ShoppingListPanel({
                   <input type="hidden" name="itemId" value={item.id} />
                   <button
                     type="submit"
-                    aria-label={`Remove ${item.itemName}`}
+                    aria-label={`${t.bazar.shopping.removePrefix} ${item.itemName}`}
                     className="cursor-pointer border border-[#B7B7B7] bg-[#FAF7F0] px-2 py-1 text-[11px] font-bold uppercase text-[#6B6B6B] hover:border-[#C23A2A] hover:text-[#C23A2A]"
                   >
-                    Del
+                    {t.common.del}
                   </button>
                 </form>
               ) : null}
@@ -371,13 +384,17 @@ function AssignDutyForm({
   isClosed: boolean;
   activeMembers: MemberOption[];
 }) {
+  const { t } = useLocale();
   const [state, formAction, pending] = useActionState<BazarActionState, FormData>(
     assignBazarDutyAction,
     null
   );
 
   return (
-    <form action={formAction} className="space-y-3 border-b border-[#D6CFC0] p-4">
+    <form
+      action={formAction}
+      className="space-y-3 border-b border-[#D6CFC0] p-4"
+    >
       <input type="hidden" name="messId" value={messId} />
       <div className="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
         <div>
@@ -385,7 +402,7 @@ function AssignDutyForm({
             htmlFor="duty-date"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Date
+            {t.bazar.schedule.date}
           </label>
           <input
             id="duty-date"
@@ -403,7 +420,7 @@ function AssignDutyForm({
             htmlFor="duty-member"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Shopper
+            {t.bazar.schedule.shopper}
           </label>
           <select
             id="duty-member"
@@ -425,7 +442,7 @@ function AssignDutyForm({
           disabled={isClosed || pending || activeMembers.length === 0}
           className="cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50"
         >
-          {pending ? "Saving..." : "Assign Date"}
+          {pending ? t.common.saving : t.bazar.schedule.assignDate}
         </button>
       </div>
 
@@ -439,7 +456,7 @@ function AssignDutyForm({
       ) : null}
       {state?.ok ? (
         <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
-          Bazar duty saved and logged.
+          {t.bazar.schedule.dutySaved}
         </p>
       ) : null}
     </form>
@@ -455,6 +472,7 @@ function SwapDutyForm({
   isClosed: boolean;
   scheduleRows: ScheduleRow[];
 }) {
+  const { locale, t } = useLocale();
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<BazarActionState, FormData>(
     swapBazarDutyAction,
@@ -469,7 +487,7 @@ function SwapDutyForm({
     <div className="border-b border-[#D6CFC0] bg-[#F3EEE3] px-4 py-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-bold text-[#1A1A1A]">
-          Need to swap two bazar dates?
+          {t.bazar.schedule.swapPrompt}
         </span>
         <button
           type="button"
@@ -477,12 +495,15 @@ function SwapDutyForm({
           onClick={() => setOpen((v) => !v)}
           className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-3 py-1 text-[11px] font-bold tracking-[0.06em] uppercase text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-[#FAF7F0] disabled:opacity-50"
         >
-          {open ? "Close Swap" : "Swap Dates"}
+          {open ? t.bazar.schedule.closeSwap : t.bazar.schedule.swapDates}
         </button>
       </div>
 
       {open ? (
-        <form action={formAction} className="mt-3 space-y-3 border-t border-[#D6CFC0] pt-3">
+        <form
+          action={formAction}
+          className="mt-3 space-y-3 border-t border-[#D6CFC0] pt-3"
+        >
           <input type="hidden" name="messId" value={messId} />
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -490,7 +511,7 @@ function SwapDutyForm({
                 htmlFor="swap-a"
                 className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
-                First Duty Date
+                {t.bazar.schedule.firstDate}
               </label>
               <select
                 id="swap-a"
@@ -500,7 +521,7 @@ function SwapDutyForm({
               >
                 {scheduleRows.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.dateShort} · {s.assignedName}
+                    {formatDateShortLocale(s.date, locale)} · {s.assignedName}
                   </option>
                 ))}
               </select>
@@ -511,7 +532,7 @@ function SwapDutyForm({
                 htmlFor="swap-b"
                 className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
               >
-                Second Duty Date
+                {t.bazar.schedule.secondDate}
               </label>
               <select
                 id="swap-b"
@@ -521,7 +542,7 @@ function SwapDutyForm({
               >
                 {scheduleRows.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.dateShort} · {s.assignedName}
+                    {formatDateShortLocale(s.date, locale)} · {s.assignedName}
                   </option>
                 ))}
               </select>
@@ -533,7 +554,7 @@ function SwapDutyForm({
               htmlFor="swap-reason"
               className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
             >
-              Reason (logged)
+              {t.bazar.schedule.swapReason}
             </label>
             <input
               id="swap-reason"
@@ -541,7 +562,7 @@ function SwapDutyForm({
               type="text"
               required
               minLength={2}
-              placeholder="Example: Exam tomorrow, swapped with Tariq"
+              placeholder={t.bazar.schedule.swapReasonPlaceholder}
               className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
             />
           </div>
@@ -556,7 +577,7 @@ function SwapDutyForm({
           ) : null}
           {state?.ok ? (
             <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
-              Bazar dates swapped and logged.
+              {t.bazar.schedule.swappedSaved}
             </p>
           ) : null}
 
@@ -565,7 +586,9 @@ function SwapDutyForm({
             disabled={pending}
             className="cursor-pointer border border-[#1A1A1A] bg-[#1A1A1A] px-4 py-2 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:bg-[#C23A2A] hover:border-[#C23A2A] disabled:opacity-50"
           >
-            {pending ? "Swapping..." : "Confirm Swap"}
+            {pending
+              ? t.bazar.schedule.swapping
+              : t.bazar.schedule.confirmSwap}
           </button>
         </form>
       ) : null}
@@ -588,6 +611,8 @@ function DutySchedulePanel({
   activeMembers: MemberOption[];
   scheduleRows: ScheduleRow[];
 }) {
+  const { locale, t } = useLocale();
+
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
       <AssignDutyForm
@@ -605,7 +630,7 @@ function DutySchedulePanel({
 
       {scheduleRows.length === 0 ? (
         <p className="px-4 py-5 text-sm text-[#6B6B6B]">
-          No bazar duties assigned for this month yet.
+          {t.bazar.schedule.empty}
         </p>
       ) : (
         <ul className="divide-y divide-[#D6CFC0]">
@@ -633,7 +658,7 @@ function DutySchedulePanel({
                         : "border-[#D6CFC0] bg-[#F3EEE3] text-[#1A1A1A]"
                     }`}
                   >
-                    {row.dateShort}
+                    {formatDateShortLocale(row.date, locale)}
                   </span>
                   <div>
                     <div className="text-sm font-bold text-[#1A1A1A]">
@@ -646,7 +671,7 @@ function DutySchedulePanel({
                   <span
                     className={`border px-2 py-0.5 text-[11px] font-bold tracking-[0.06em] uppercase ${statusTone}`}
                   >
-                    {row.status}
+                    {formatBazarStatus(row.status, locale)}
                   </span>
 
                   {!isClosed ? (
@@ -662,7 +687,9 @@ function DutySchedulePanel({
                         type="submit"
                         className="cursor-pointer border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-[11px] font-bold uppercase text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-[#FAF7F0]"
                       >
-                        {row.status === "done" ? "Reopen" : "Mark Done"}
+                        {row.status === "done"
+                          ? t.bazar.schedule.reopen
+                          : t.bazar.schedule.markDone}
                       </button>
                     </form>
                   ) : null}
@@ -689,6 +716,7 @@ function AddExpenseForm({
   isClosed: boolean;
   activeMembers: MemberOption[];
 }) {
+  const { locale, t } = useLocale();
   const [amount, setAmount] = useState("");
   const [paidFrom, setPaidFrom] = useState<"mess_fund" | "personal">(
     "mess_fund"
@@ -703,7 +731,7 @@ function AddExpenseForm({
         const parsedPaisa = parseBdtToPaisa(rawAmount);
         if (parsedPaisa === null || parsedPaisa < 1) {
           return {
-            error: "Enter a valid BDT amount greater than 0 (max 2 decimals).",
+            error: t.bazar.expenses.invalidAmount,
           };
         }
         await enqueueOfflineOp(currentUserId, {
@@ -734,7 +762,10 @@ function AddExpenseForm({
   );
 
   return (
-    <form action={formAction} className="space-y-3 border-b border-[#D6CFC0] p-4">
+    <form
+      action={formAction}
+      className="space-y-3 border-b border-[#D6CFC0] p-4"
+    >
       <input type="hidden" name="messId" value={messId} />
       <input type="hidden" name="paidFrom" value={paidFrom} />
 
@@ -744,7 +775,7 @@ function AddExpenseForm({
             htmlFor="exp-date"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Date
+            {t.bazar.expenses.date}
           </label>
           <input
             id="exp-date"
@@ -762,7 +793,7 @@ function AddExpenseForm({
             htmlFor="exp-amount"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Amount (BDT)
+            {t.bazar.expenses.amount}
           </label>
           <input
             id="exp-amount"
@@ -783,7 +814,7 @@ function AddExpenseForm({
             htmlFor="exp-payer"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Shopper
+            {t.bazar.expenses.shopper}
           </label>
           <select
             id="exp-payer"
@@ -811,14 +842,14 @@ function AddExpenseForm({
             onClick={() => setAmount(preset.val)}
             className="cursor-pointer border border-[#D6CFC0] bg-[#F3EEE3] px-2.5 py-1 font-mono text-xs font-bold text-[#1A1A1A] hover:border-[#1A1A1A] disabled:opacity-50"
           >
-            {preset.label} BDT
+            {toLocaleDigits(preset.label, locale)} {t.common.currencyUnit}
           </button>
         ))}
       </div>
 
       <div>
         <div className="mb-1 text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]">
-          Paid From
+          {t.bazar.expenses.paidFrom}
         </div>
         <div className="grid grid-cols-2 border border-[#1A1A1A]">
           <button
@@ -831,7 +862,7 @@ function AddExpenseForm({
                 : "bg-[#F3EEE3] text-[#1A1A1A] hover:bg-[#FAF7F0]"
             }`}
           >
-            Mess Fund Cash
+            {t.bazar.expenses.messFundCash}
           </button>
           <button
             type="button"
@@ -843,7 +874,7 @@ function AddExpenseForm({
                 : "bg-[#F3EEE3] text-[#1A1A1A] hover:bg-[#FAF7F0]"
             }`}
           >
-            Own Pocket (Auto-Deposit)
+            {t.bazar.expenses.ownPocketAuto}
           </button>
         </div>
       </div>
@@ -853,7 +884,7 @@ function AddExpenseForm({
           htmlFor="exp-notes"
           className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
         >
-          Item Notes (optional)
+          {t.bazar.expenses.notesOptional}
         </label>
         <input
           id="exp-notes"
@@ -862,7 +893,7 @@ function AddExpenseForm({
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           disabled={isClosed}
-          placeholder="Example: Fish, potatoes, spices, green chili"
+          placeholder={t.bazar.expenses.notesPlaceholder}
           className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A] disabled:opacity-50"
         />
       </div>
@@ -878,8 +909,8 @@ function AddExpenseForm({
       {state?.ok ? (
         <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
           {offlineSaved
-            ? "Saved offline. Will sync when back online."
-            : "Expense logged and settlement updated."}
+            ? t.bazar.expenses.savedOffline
+            : t.bazar.expenses.savedOnline}
         </p>
       ) : null}
 
@@ -888,7 +919,7 @@ function AddExpenseForm({
         disabled={isClosed || pending}
         className="w-full cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2.5 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-50 sm:w-auto"
       >
-        {pending ? "Saving..." : "Save Bazar Expense"}
+        {pending ? t.common.saving : t.bazar.expenses.saveExpense}
       </button>
     </form>
   );
@@ -911,6 +942,8 @@ function ExpenseLogPanel({
   activeMembers: MemberOption[];
   expenses: ExpenseRow[];
 }) {
+  const { locale, t } = useLocale();
+
   return (
     <section className="border border-[#1A1A1A] bg-[#FAF7F0]">
       <AddExpenseForm
@@ -923,7 +956,7 @@ function ExpenseLogPanel({
 
       {expenses.length === 0 ? (
         <p className="px-4 py-5 text-sm text-[#6B6B6B]">
-          No bazar expenses logged for this month yet.
+          {t.bazar.expenses.empty}
         </p>
       ) : (
         <ul className="divide-y divide-[#D6CFC0]">
@@ -940,7 +973,7 @@ function ExpenseLogPanel({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-bold text-[#1A1A1A] tabular-nums">
-                      {exp.dateShort}
+                      {formatDateShortLocale(exp.date, locale)}
                     </span>
                     <span className="text-sm font-bold text-[#1A1A1A]">
                       {exp.paidByName}
@@ -952,7 +985,9 @@ function ExpenseLogPanel({
                           : "border-[#1A1A1A] bg-[#F3EEE3] text-[#1A1A1A]"
                       }`}
                     >
-                      {exp.paidFrom === "personal" ? "OWN POCKET" : "MESS FUND"}
+                      {exp.paidFrom === "personal"
+                        ? t.bazar.expenses.ownPocketBadge
+                        : t.bazar.expenses.messFundBadge}
                     </span>
                   </div>
                   {exp.notes ? (
@@ -962,7 +997,7 @@ function ExpenseLogPanel({
 
                 <div className="flex items-center gap-3">
                   <span className="font-mono text-sm font-bold text-[#1A1A1A] tabular-nums">
-                    {formatPaisa(exp.amount)}
+                    {formatMoney(exp.amount, locale)}
                   </span>
                   {canDelete ? (
                     <form action={deleteBazarExpenseAction}>
@@ -972,7 +1007,7 @@ function ExpenseLogPanel({
                         type="submit"
                         className="cursor-pointer border border-[#B7B7B7] bg-[#FAF7F0] px-2 py-1 text-[11px] font-bold uppercase text-[#6B6B6B] hover:border-[#C23A2A] hover:text-[#C23A2A]"
                       >
-                        Del
+                        {t.common.del}
                       </button>
                     </form>
                   ) : null}
@@ -993,7 +1028,7 @@ export function BazarClient({
   today,
   defaultDate,
   initialTab,
-  monthLabel,
+  month,
   prevMonth,
   nextMonth,
   monthStatus,
@@ -1012,7 +1047,7 @@ export function BazarClient({
   defaultDate: string;
   initialTab: BazarTab;
   month: string;
-  monthLabel: string;
+  monthLabel?: string;
   prevMonth: string;
   nextMonth: string;
   monthStatus: "open" | "closed";
@@ -1024,6 +1059,7 @@ export function BazarClient({
   messFundPaisa: number;
   personalPaisa: number;
 }) {
+  const { locale, t } = useLocale();
   const [activeTab, setActiveTab] = useState<BazarTab>(initialTab);
   const isClosed = monthStatus === "closed";
 
@@ -1031,85 +1067,85 @@ export function BazarClient({
     <div className="space-y-4">
       <section className="flex flex-wrap items-center justify-between gap-3 border border-[#1A1A1A] bg-[#FAF7F0] px-4 py-3">
         <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-          Bazar · {monthLabel}
+          {t.bazar.titlePrefix} · {formatMonthLabelLocale(month, locale)}
         </h2>
 
         <div className="flex items-center gap-2">
           {isClosed ? (
             <span className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
-              CLOSED
+              {t.common.closed}
             </span>
           ) : null}
           <Link
             href={`/bazar?month=${prevMonth}&tab=${activeTab}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
-            Prev
+            {t.common.prev}
           </Link>
           <Link
             href={`/bazar?month=${nextMonth}&tab=${activeTab}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
-            Next
+            {t.common.next}
           </Link>
         </div>
       </section>
 
       <section
-        aria-label="Monthly bazar totals"
+        aria-label={t.bazar.summaryAriaLabel}
         className="grid grid-cols-3 border border-[#1A1A1A] bg-[#1A1A1A] text-[#FAF7F0]"
       >
         <div className="border-r border-[#FAF7F0]/25 px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            TOTAL BAZAR
+            {t.bazar.totalBazar}
           </div>
           <div className="mt-1 font-mono text-base font-bold tabular-nums sm:text-lg">
-            {formatPaisa(totalBazarPaisa)}
+            {formatMoney(totalBazarPaisa, locale)}
           </div>
         </div>
 
         <div className="border-r border-[#FAF7F0]/25 px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            MESS FUND
+            {t.bazar.messFund}
           </div>
           <div className="mt-1 font-mono text-base font-bold tabular-nums sm:text-lg">
-            {formatPaisa(messFundPaisa)}
+            {formatMoney(messFundPaisa, locale)}
           </div>
         </div>
 
         <div className="px-3.5 py-3">
           <div className="text-[11px] font-bold tracking-[0.08em] uppercase text-[#D6CFC0]">
-            OWN POCKET
+            {t.bazar.ownPocket}
           </div>
           <div className="mt-1 font-mono text-base font-bold tabular-nums sm:text-lg">
-            {formatPaisa(personalPaisa)}
+            {formatMoney(personalPaisa, locale)}
           </div>
         </div>
       </section>
 
       <div
         role="tablist"
-        aria-label="Bazar sections"
+        aria-label={t.bazar.sectionsAriaLabel}
         className="grid grid-cols-3 border border-[#1A1A1A] bg-[#FAF7F0]"
       >
-        {TAB_OPTIONS.map((tab, idx) => {
-          const isSelected = activeTab === tab.id;
+        {TAB_KEYS.map((tabKey, idx) => {
+          const isSelected = activeTab === tabKey;
           return (
             <button
-              key={tab.id}
+              key={tabKey}
               type="button"
               role="tab"
               aria-selected={isSelected}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => setActiveTab(tabKey)}
               className={`cursor-pointer px-2 py-2.5 text-[11px] font-bold tracking-[0.06em] uppercase transition-colors ${
-                idx < TAB_OPTIONS.length - 1 ? "border-r border-[#1A1A1A]" : ""
+                idx < TAB_KEYS.length - 1 ? "border-r border-[#1A1A1A]" : ""
               } ${
                 isSelected
                   ? "bg-[#C23A2A] text-[#FAF7F0]"
                   : "bg-[#F3EEE3] text-[#1A1A1A] hover:bg-[#FAF7F0]"
               }`}
             >
-              {tab.label}
+              {t.bazar.tabs[tabKey]}
             </button>
           );
         })}

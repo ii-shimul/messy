@@ -6,7 +6,14 @@ import {
   upsertMealCountAction,
   type MealActionState,
 } from "@/app/actions/meals";
+import { useLocale } from "@/components/language-provider";
 import type { MemberStatus, UserRole } from "@/db/schema";
+import {
+  formatDateShortLocale,
+  formatMemberStatus,
+  formatMonthLabelLocale,
+  toLocaleDigits,
+} from "@/lib/i18n/format";
 
 export type SheetMember = {
   userId: string;
@@ -42,6 +49,7 @@ function MealCellEditor({
   selected: SelectedCell;
   onClose: () => void;
 }) {
+  const { locale, t } = useLocale();
   const [mealType, setMealType] = useState<"lunch" | "dinner">("lunch");
   const [count, setCount] = useState<number>(selected.initialLunchCount);
   const [state, editAction, saving] = useActionState<MealActionState, FormData>(
@@ -51,19 +59,20 @@ function MealCellEditor({
 
   return (
     <section
-      aria-label="Edit meal cell"
+      aria-label={t.meals.editPanelAriaLabel}
       className="border border-[#C23A2A] bg-[#FAF7F0] p-4"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[#D6CFC0] pb-2">
         <h3 className="font-serif text-base font-bold text-[#1A1A1A]">
-          Edit {selected.memberName} · {selected.date}
+          {t.meals.editPrefix} {selected.memberName} ·{" "}
+          {formatDateShortLocale(selected.date, locale)}
         </h3>
         <button
           type="button"
           onClick={onClose}
           className="cursor-pointer border border-[#B7B7B7] px-2 py-0.5 text-[11px] font-bold uppercase text-[#6B6B6B] hover:border-[#1A1A1A] hover:text-[#1A1A1A]"
         >
-          Close
+          {t.common.close}
         </button>
       </div>
 
@@ -78,7 +87,7 @@ function MealCellEditor({
               htmlFor="sheet-meal-type"
               className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
             >
-              Meal
+              {t.meals.mealLabel}
             </label>
             <select
               id="sheet-meal-type"
@@ -95,8 +104,8 @@ function MealCellEditor({
               }}
               className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
             >
-              <option value="lunch">Lunch</option>
-              <option value="dinner">Dinner</option>
+              <option value="lunch">{t.meals.lunch}</option>
+              <option value="dinner">{t.meals.dinner}</option>
             </select>
           </div>
 
@@ -105,7 +114,7 @@ function MealCellEditor({
               htmlFor="sheet-count"
               className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
             >
-              Meal Count (0–20)
+              {t.meals.countLabel}
             </label>
             <input
               id="sheet-count"
@@ -126,7 +135,7 @@ function MealCellEditor({
             htmlFor="sheet-reason"
             className="mb-1 block text-[11px] font-bold tracking-[0.08em] uppercase text-[#6B6B6B]"
           >
-            Reason (required)
+            {t.meals.reasonLabel}
           </label>
           <input
             id="sheet-reason"
@@ -134,7 +143,7 @@ function MealCellEditor({
             type="text"
             required
             minLength={2}
-            placeholder="Example: Added 1 guest or skipped dinner"
+            placeholder={t.meals.reasonPlaceholder}
             className="w-full border border-[#B7B7B7] bg-[#FAF7F0] px-3 py-2 text-base text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
           />
         </div>
@@ -150,7 +159,7 @@ function MealCellEditor({
 
         {state?.ok ? (
           <p className="border border-[#2B6A45] bg-[#EAF3ED] px-3 py-2 text-sm font-medium text-[#2B6A45]">
-            Meal updated and logged.
+            {t.meals.updatedAndLogged}
           </p>
         ) : null}
 
@@ -159,7 +168,7 @@ function MealCellEditor({
           disabled={saving}
           className="cursor-pointer border border-[#C23A2A] bg-[#C23A2A] px-4 py-2 text-[11px] font-bold tracking-[0.08em] uppercase text-[#FAF7F0] hover:border-[#1A1A1A] hover:bg-[#1A1A1A] disabled:opacity-60"
         >
-          {saving ? "Saving..." : "Save Change"}
+          {saving ? t.common.saving : t.meals.saveChange}
         </button>
       </form>
     </section>
@@ -193,13 +202,15 @@ const MealsGrid = memo(function MealsGrid({
   selectedKey: string | null;
   onSelectCell: (cell: SelectedCell) => void;
 }) {
+  const { locale, t } = useLocale();
+
   return (
     <section className="overflow-x-auto border border-[#1A1A1A] bg-[#FAF7F0]">
       <table className="w-full border-collapse text-left font-mono text-xs tabular-nums">
         <thead>
           <tr className="border-b border-[#1A1A1A]">
             <th className="sticky left-0 z-10 min-w-[128px] border-r border-[#1A1A1A] bg-[#FAF7F0] px-3 py-2.5 font-sans text-[11px] font-bold tracking-[0.08em] uppercase text-[#1A1A1A]">
-              Member
+              {t.meals.memberCol}
             </th>
             {dates.map((d) => {
               const isToday = d === today;
@@ -212,12 +223,12 @@ const MealsGrid = memo(function MealsGrid({
                       : "bg-[#FAF7F0] text-[#1A1A1A]"
                   }`}
                 >
-                  {d.slice(8)}
+                  {toLocaleDigits(d.slice(8), locale)}
                 </th>
               );
             })}
             <th className="min-w-[64px] bg-[#1A1A1A] px-2.5 py-2.5 text-right text-[11px] font-bold tracking-[0.06em] uppercase text-[#FAF7F0]">
-              Total
+              {t.meals.totalCol}
             </th>
           </tr>
         </thead>
@@ -229,7 +240,7 @@ const MealsGrid = memo(function MealsGrid({
                 <div className="truncate">{member.name}</div>
                 {member.status !== "active" ? (
                   <span className="text-[11px] font-medium uppercase text-[#6B6B6B]">
-                    {member.status}
+                    {formatMemberStatus(member.status, locale)}
                   </span>
                 ) : null}
               </th>
@@ -242,6 +253,9 @@ const MealsGrid = memo(function MealsGrid({
                   !isClosed &&
                   (isManager || (member.userId === currentUserId && d >= today));
                 const isSelected = selectedKey === key;
+                const cellText = cell
+                  ? `${toLocaleDigits(l, locale)}/${toLocaleDigits(dn, locale)}`
+                  : "·";
 
                 return (
                   <td
@@ -266,21 +280,21 @@ const MealsGrid = memo(function MealsGrid({
                             initialDinnerCount: dn,
                           })
                         }
-                        aria-label={`Edit ${member.name} meals on ${d}`}
+                        aria-label={`${t.meals.editCellAriaPrefix} ${member.name} (${formatDateShortLocale(d, locale)})`}
                         className="block w-full cursor-pointer px-1.5 py-2 font-mono text-xs font-bold text-[#1A1A1A] hover:bg-[#F9ECEA] hover:text-[#C23A2A] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C23A2A]"
                       >
-                        {cell ? `${l}/${dn}` : "·"}
+                        {cellText}
                       </button>
                     ) : (
                       <span className="block px-1.5 py-2 text-[#6B6B6B]">
-                        {cell ? `${l}/${dn}` : "·"}
+                        {cellText}
                       </span>
                     )}
                   </td>
                 );
               })}
               <td className="bg-[#F3EEE3] px-2.5 py-2 text-right font-bold text-[#1A1A1A]">
-                {memberTotals[member.userId] ?? 0}
+                {toLocaleDigits(memberTotals[member.userId] ?? 0, locale)}
               </td>
             </tr>
           ))}
@@ -289,21 +303,21 @@ const MealsGrid = memo(function MealsGrid({
         <tfoot>
           <tr className="border-t-2 border-[#1A1A1A] bg-[#1A1A1A] text-[#FAF7F0]">
             <th className="sticky left-0 z-10 border-r border-[#FAF7F0]/25 bg-[#1A1A1A] px-3 py-2.5 font-sans text-[11px] font-bold tracking-[0.06em] uppercase">
-              Cook Total
+              {t.meals.cookTotalRow}
             </th>
             {dates.map((d) => {
-              const t = dayTotals[d];
+              const dt = dayTotals[d];
               return (
                 <td
                   key={d}
                   className="border-r border-[#FAF7F0]/20 px-1.5 py-2.5 text-center font-bold"
                 >
-                  {(t?.lunch ?? 0) + (t?.dinner ?? 0)}
+                  {toLocaleDigits((dt?.lunch ?? 0) + (dt?.dinner ?? 0), locale)}
                 </td>
               );
             })}
             <td className="px-2.5 py-2.5 text-right font-bold">
-              {grandTotal}
+              {toLocaleDigits(grandTotal, locale)}
             </td>
           </tr>
         </tfoot>
@@ -317,7 +331,7 @@ export function MealsSheetClient({
   currentUserId,
   role,
   today,
-  monthLabel,
+  month,
   prevMonth,
   nextMonth,
   monthStatus,
@@ -332,7 +346,8 @@ export function MealsSheetClient({
   currentUserId: string;
   role: UserRole;
   today: string;
-  monthLabel: string;
+  month: string;
+  monthLabel?: string;
   prevMonth: string;
   nextMonth: string;
   monthStatus: "open" | "closed";
@@ -343,6 +358,7 @@ export function MealsSheetClient({
   memberTotals: Record<string, number>;
   grandTotal: number;
 }) {
+  const { locale, t } = useLocale();
   const [selected, setSelected] = useState<SelectedCell | null>(null);
 
   const isClosed = monthStatus === "closed";
@@ -361,30 +377,30 @@ export function MealsSheetClient({
       <section className="flex flex-wrap items-center justify-between gap-3 border border-[#1A1A1A] bg-[#FAF7F0] px-4 py-3">
         <div>
           <h2 className="font-serif text-lg font-bold text-[#1A1A1A]">
-            {monthLabel}
+            {formatMonthLabelLocale(month, locale)}
           </h2>
           <p className="mt-0.5 font-mono text-xs text-[#6B6B6B]">
-            Lunch / Dinner
+            {t.meals.subtitle}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           {isClosed ? (
             <span className="border border-[#C23A2A] bg-[#F9ECEA] px-2 py-1 text-[11px] font-bold tracking-[0.08em] uppercase text-[#C23A2A]">
-              CLOSED
+              {t.common.closed}
             </span>
           ) : null}
           <Link
             href={`/meals?month=${prevMonth}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
-            Prev
+            {t.common.prev}
           </Link>
           <Link
             href={`/meals?month=${nextMonth}`}
             className="border border-[#1A1A1A] bg-[#FAF7F0] px-2.5 py-1 text-xs font-bold text-[#1A1A1A] hover:bg-[#F3EEE3]"
           >
-            Next
+            {t.common.next}
           </Link>
         </div>
       </section>
